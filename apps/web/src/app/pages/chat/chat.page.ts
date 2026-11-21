@@ -54,7 +54,7 @@ export class ChatPage {
 
 	/** Prompt/model pills in the header: white tiles with an icon and a label, same height as the Delete button. */
 	protected readonly pillClass =
-		'relative inline-flex h-10 items-center gap-2.5 rounded-lg border bg-card px-3.5 text-sm font-medium shadow-xs'
+		'relative inline-flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border bg-card px-3 text-sm font-medium shadow-xs sm:flex-none sm:px-3.5'
 
 	/** the :id URL parameter (withComponentInputBinding) */
 	readonly id = input<string>()
@@ -94,6 +94,8 @@ export class ChatPage {
 	protected readonly sending = signal(false)
 	protected readonly error = signal<string | null>(null)
 	protected readonly deleting = signal(false)
+	/** On narrow screens the chat list is a panel opened with a button (on wide screens it is always visible). */
+	protected readonly listOpen = signal(false)
 
 	private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller')
 	private readonly composer =
@@ -115,6 +117,7 @@ export class ChatPage {
 				if (left && left !== id) this.leave(left)
 				this.previousId = id
 				this.draft.set(id ? (this.drafts.get(id) ?? '') : '')
+				this.listOpen.set(false)
 			})
 			this.abort?.abort()
 			this.streaming.set('')

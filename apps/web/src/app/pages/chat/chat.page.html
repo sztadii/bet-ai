@@ -1,15 +1,23 @@
-<div class="grid h-full grid-cols-[19rem_1fr]">
+<div class="relative grid h-full grid-cols-1 lg:grid-cols-[19rem_1fr]">
 	<!-- chat list -->
-	<aside class="flex min-h-0 flex-col border-r bg-card/50">
+	<aside
+		class="min-h-0 flex-col border-r lg:flex lg:bg-card/50"
+		[class]="listOpen() ? 'absolute inset-0 z-20 flex bg-background lg:static lg:z-auto' : 'hidden'"
+	>
 		<div class="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-5">
 			<h2 class="flex items-center gap-2 text-base font-semibold">
 				Chats
 				<span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">{{ chats.value()?.length ?? 0 }}</span>
 			</h2>
-			<button hlmBtn size="sm" class="shadow-sm" (click)="newChat()">
-				<span class="text-base leading-none">+</span>
-				New
-			</button>
+			<div class="flex items-center gap-2">
+				<button hlmBtn size="sm" class="shadow-sm" (click)="newChat()">
+					<span class="text-base leading-none">+</span>
+					New
+				</button>
+				<button hlmBtn variant="outline" size="icon-sm" class="bg-card shadow-xs lg:hidden" aria-label="Close the chat list" (click)="listOpen.set(false)">
+					<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+				</button>
+			</div>
 		</div>
 
 		<ul class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-4">
@@ -17,6 +25,7 @@
 				<li>
 					<a
 						[routerLink]="['/chat', c.id]"
+						(click)="listOpen.set(false)"
 						class="flex items-center gap-3"
 						[class]="selectableItem(c.id === chatId())"
 					>
@@ -48,17 +57,20 @@
 	<!-- conversation -->
 	<section class="flex min-h-0 flex-col">
 		@if (chat.value(); as c) {
-			<div class="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card/80 px-6 py-1.5 backdrop-blur-md">
-				<h1 class="min-w-0 truncate text-base font-semibold">{{ liveChat()?.title ?? c.title }}</h1>
-				<div class="ml-auto flex flex-wrap items-center gap-3">
+			<div class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card/80 px-3 py-1.5 backdrop-blur-md sm:gap-x-4 sm:px-6">
+				<button hlmBtn variant="outline" size="icon-sm" class="shrink-0 bg-card shadow-xs lg:hidden" aria-label="Show the chat list" (click)="listOpen.set(true)">
+					<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg>
+				</button>
+				<h1 class="min-w-0 flex-1 truncate text-base font-semibold sm:flex-none">{{ liveChat()?.title ?? c.title }}</h1>
+				<div class="flex w-full items-center gap-2 sm:ml-auto sm:w-auto sm:flex-wrap sm:gap-3">
 					@if (locked()) {
 							<span class="{{ pillClass }}">
 								<svg viewBox="0 0 24 24" class="size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z" /><path d="M14 2v6h6" /></svg>
-								Prompt v{{ c.promptVersion.version }}
+								<span class="truncate">Prompt v{{ c.promptVersion.version }}</span>
 							</span>
 							<span class="{{ pillClass }}">
 								<svg viewBox="0 0 24 24" class="size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2" /><rect width="6" height="6" x="9" y="9" /><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" /></svg>
-								{{ api.modelLabel(c.promptVersion.model) }}
+								<span class="truncate">{{ api.modelLabel(c.promptVersion.model) }}</span>
 							</span>
 					} @else {
 						<span
@@ -66,7 +78,7 @@
 							position="bottom"
 							tabindex="0"
 							aria-label="Prompt and model lock after the first message"
-							class="inline-flex cursor-help rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+							class="inline-flex cursor-help rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:hidden"
 						>
 							<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 								<circle cx="12" cy="12" r="10" />
@@ -75,14 +87,15 @@
 							</svg>
 						</span>
 						<hlm-select
+							class="min-w-0 flex-1 sm:flex-none"
 							[value]="c.promptVersion.id"
 							[itemToString]="promptLabel"
 							(valueChange)="setPrompt($event)"
 						>
-							<hlm-select-trigger class="border-border bg-card font-medium data-[size=default]:h-10 gap-2.5 rounded-lg ps-3.5 pe-3 hover:border-primary/50">
+							<hlm-select-trigger class="border-border bg-card font-medium data-[size=default]:h-10 gap-2 rounded-lg ps-2.5 pe-2 hover:border-primary/50 w-full sm:w-auto sm:gap-2.5 sm:ps-3.5 sm:pe-3">
 								<svg viewBox="0 0 24 24" class="size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z" /><path d="M14 2v6h6" /></svg>
-								<span class="text-muted-foreground">Prompt</span>
-								<hlm-select-value class="font-semibold" />
+								<span class="text-muted-foreground max-sm:hidden">Prompt</span>
+								<hlm-select-value class="min-w-0 flex-1 truncate text-left font-semibold" />
 							</hlm-select-trigger>
 							<hlm-select-content *hlmSelectPortal class="rounded-lg">
 								@for (v of versions.value() ?? []; track v.id) {
@@ -91,14 +104,15 @@
 							</hlm-select-content>
 						</hlm-select>
 						<hlm-select
+							class="min-w-0 flex-1 sm:flex-none"
 							[value]="c.promptVersion.model"
 							[itemToString]="modelLabel"
 							(valueChange)="setModel($event)"
 						>
-							<hlm-select-trigger class="border-border bg-card font-medium data-[size=default]:h-10 gap-2.5 rounded-lg ps-3.5 pe-3 hover:border-primary/50">
+							<hlm-select-trigger class="border-border bg-card font-medium data-[size=default]:h-10 gap-2 rounded-lg ps-2.5 pe-2 hover:border-primary/50 w-full sm:w-auto sm:gap-2.5 sm:ps-3.5 sm:pe-3">
 								<svg viewBox="0 0 24 24" class="size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2" /><rect width="6" height="6" x="9" y="9" /><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" /></svg>
-								<span class="text-muted-foreground">Model</span>
-								<hlm-select-value class="font-semibold" />
+								<span class="text-muted-foreground max-sm:hidden">Model</span>
+								<hlm-select-value class="min-w-0 flex-1 truncate text-left font-semibold" />
 							</hlm-select-trigger>
 							<hlm-select-content *hlmSelectPortal class="rounded-lg">
 								@for (m of api.info.value()?.models ?? []; track m.id) {
@@ -110,7 +124,7 @@
 					<button
 						hlmBtn
 						variant="destructive"
-						class="h-10 rounded-lg px-4 shadow-sm"
+						class="h-10 shrink-0 rounded-lg px-3 shadow-sm sm:px-4"
 						[disabled]="sending() || deleting()"
 						(click)="deleteChat()"
 					>
@@ -123,11 +137,11 @@
 			#scroller
 			class="flex-1 overflow-y-auto"
 		>
-				<div class="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-8">
+				<div class="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-8">
 					@for (m of messages(); track m.id) {
 						@if (m.role === 'user') {
 							<div
-								class="bg-primary text-primary-foreground animate-in fade-in-0 slide-in-from-bottom-2 max-w-[80%] self-end rounded-2xl rounded-br-md px-5 py-3 text-[15px] leading-relaxed whitespace-pre-wrap shadow-md shadow-primary/20 duration-300"
+								class="bg-primary text-primary-foreground animate-in fade-in-0 slide-in-from-bottom-2 max-w-[88%] self-end sm:max-w-[80%] rounded-2xl rounded-br-md px-5 py-3 text-[15px] leading-relaxed whitespace-pre-wrap shadow-md shadow-primary/20 duration-300"
 							>
 								{{ m.content }}
 							</div>
@@ -187,7 +201,7 @@
 				</div>
 			</div>
 
-			<div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 pt-2 pb-5">
+			<div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-3 pt-2 pb-3 sm:px-6 sm:pb-5">
 				<form
 					class="surface p-2 shadow-md transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25"
 					(submit)="send($event)"
@@ -228,7 +242,7 @@
 						</button>
 					</div>
 				</form>
-				<p class="text-center text-xs text-muted-foreground">Enter to send · Shift+Enter for a new line</p>
+				<p class="text-center text-xs text-muted-foreground max-sm:hidden">Enter to send · Shift+Enter for a new line</p>
 			</div>
 		} @else if (chat.isLoading()) {
 			<p class="p-6 text-sm text-muted-foreground">Loading…</p>

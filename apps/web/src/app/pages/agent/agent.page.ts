@@ -44,6 +44,8 @@ export class AgentPage {
 	protected readonly creating = signal(false)
 	protected readonly draft = signal('')
 	protected readonly saving = signal(false)
+	/** On narrow screens the version list is a panel opened with a button (on wide screens it is always visible). */
+	protected readonly listOpen = signal(false)
 	protected readonly error = signal<string | null>(null)
 
 	protected readonly base = computed(
@@ -110,6 +112,7 @@ export class AgentPage {
 	}
 
 	protected load(version: PromptVersion) {
+		this.listOpen.set(false)
 		this.creating.set(false)
 		this.baseId.set(version.id)
 		this.draft.set(version.content)
@@ -121,6 +124,7 @@ export class AgentPage {
 
 	/** An empty editor for a completely new version (next number). */
 	protected startNew() {
+		this.listOpen.set(false)
 		if (!this.creating()) this.cameFromId = this.baseId()
 		this.creating.set(true)
 		this.baseId.set(null)

@@ -1,5 +1,5 @@
 <div class="h-full overflow-y-auto">
-	<div class="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-8">
+	<div class="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 sm:gap-8 sm:px-6 sm:py-8">
 		<header class="flex items-center gap-4">
 			<span class="bg-primary text-primary-foreground grid size-12 place-items-center rounded-2xl shadow-lg shadow-primary/30">
 				<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -53,7 +53,7 @@
 		<section class="flex flex-col gap-4">
 			@for (m of matches.value() ?? []; track m.id) {
 				<article class="surface shrink-0 overflow-hidden">
-					<div class="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
+					<div class="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:gap-x-5 sm:px-5">
 						@if (m.actualOutcome) {
 							<span
 								hlmTooltip="Result entered"
@@ -77,7 +77,7 @@
 								<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></svg>
 							</span>
 						}
-						<div class="min-w-0">
+						<div class="min-w-0 flex-1 sm:flex-none">
 							<h2 class="flex flex-wrap items-baseline gap-x-2.5 text-lg font-semibold">
 								<span>{{ m.home }}</span>
 								<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">vs</span>
@@ -91,7 +91,7 @@
 								}
 							</p>
 						</div>
-						<div class="ml-auto flex items-center gap-3" role="group" aria-label="Actual result">
+						<div class="flex w-full items-center justify-between gap-3 sm:ml-auto sm:w-auto sm:justify-start" role="group" aria-label="Actual result">
 							<span class="text-sm text-muted-foreground">Actual result</span>
 							<div class="flex items-center gap-2">
 								@for (o of outcomes; track o) {
@@ -116,7 +116,7 @@
 
 					<div class="border-t">
 						<div
-							class="grid grid-cols-[1fr_1.3fr_0.7fr_1.3fr_2rem] items-center gap-4 bg-muted/40 px-5 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+							class="hidden grid-cols-[1fr_1.3fr_0.7fr_1.3fr_2rem] items-center gap-4 bg-muted/40 px-5 py-2 md:grid text-xs font-semibold tracking-wide text-muted-foreground uppercase"
 						>
 							<span>Setup</span>
 							<span>Pick</span>
@@ -129,40 +129,42 @@
 								<li>
 									<a
 										[routerLink]="['/chat', p.sessionId]"
-										class="group grid grid-cols-[1fr_1.3fr_0.7fr_1.3fr_2rem] items-center gap-4 px-5 py-3.5 text-sm transition-colors hover:bg-primary/5"
+										class="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm transition-colors hover:bg-primary/5 md:grid-cols-[1fr_1.3fr_0.7fr_1.3fr_2rem] md:gap-y-0 md:px-5"
 									>
 										<span class="flex items-center gap-2">
 											<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-bold">v{{ p.promptVersion.version }}</span>
 											<span class="truncate font-medium">{{ api.modelLabel(p.promptVersion.model) }}</span>
 										</span>
-										<span class="flex items-center gap-2">
-											<span [class]="pickClass(m, p)" [attr.title]="pickTitle(m, p)">
-												{{ p.pick ?? '?' }}
-											</span>
-											<span class="text-sm text-muted-foreground">{{ pickMeaning(p.pick) }}</span>
-											@if (m.actualOutcome) {
-												<span
-													class="text-sm font-bold"
-													[class]="p.pick === m.actualOutcome ? 'text-success' : 'text-destructive'"
-													aria-hidden="true"
-												>
-													{{ p.pick === m.actualOutcome ? '✓' : '✗' }}
+										<span class="col-start-1 flex flex-wrap items-center gap-x-4 gap-y-1 md:contents">
+											<span class="flex items-center gap-2">
+												<span [class]="pickClass(m, p)" [attr.title]="pickTitle(m, p)">
+													{{ p.pick ?? '?' }}
 												</span>
+												<span class="text-sm text-muted-foreground">{{ pickMeaning(p.pick) }}</span>
+												@if (m.actualOutcome) {
+													<span
+														class="text-sm font-bold"
+														[class]="p.pick === m.actualOutcome ? 'text-success' : 'text-destructive'"
+														aria-hidden="true"
+													>
+														{{ p.pick === m.actualOutcome ? '✓' : '✗' }}
+													</span>
+												}
+											</span>
+											<span class="text-base font-semibold tabular-nums">{{ p.score ?? '–' }}</span>
+											@if (p.confidence !== null) {
+												<span class="flex items-center gap-2">
+													<span class="w-9 font-medium tabular-nums">{{ p.confidence }}%</span>
+													<span class="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+														<span class="block h-full rounded-full bg-primary" [style.width.%]="p.confidence"></span>
+													</span>
+												</span>
+											} @else {
+												<span class="text-muted-foreground">–</span>
 											}
 										</span>
-										<span class="text-base font-semibold tabular-nums">{{ p.score ?? '–' }}</span>
-										@if (p.confidence !== null) {
-											<span class="flex items-center gap-2">
-												<span class="w-9 font-medium tabular-nums">{{ p.confidence }}%</span>
-												<span class="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
-													<span class="block h-full rounded-full bg-primary" [style.width.%]="p.confidence"></span>
-												</span>
-											</span>
-										} @else {
-											<span class="text-muted-foreground">–</span>
-										}
 										<span
-											class="grid size-8 place-items-center rounded-full border bg-card text-muted-foreground shadow-xs transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"
+											class="col-start-2 row-span-2 row-start-1 grid size-8 place-items-center rounded-full border bg-card md:col-auto md:row-auto md:row-span-1 text-muted-foreground shadow-xs transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"
 											title="Open chat"
 										>
 											<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -203,6 +203,13 @@
 	.markdown tr:last-child td {
 		border-bottom: 0;
 	}
+	/* On narrow screens a wide table scrolls sideways inside the answer instead of overflowing the card. */
+	@media (max-width: 40rem) {
+		.markdown table {
+			display: block;
+			overflow-x: auto;
+		}
+	}
 }
 
 /* Shared visual language: "surfaces" (cards) with the same radius, border and shadow. */
