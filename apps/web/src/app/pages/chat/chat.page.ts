@@ -92,13 +92,23 @@ export class ChatPage {
 	private readonly composer =
 		viewChild<ElementRef<HTMLTextAreaElement>>('composer')
 	private abort: AbortController | null = null
+	private previousId: string | null = null
+	/** Unsent text per chat, so switching chats neither loses it nor carries it over. */
+	private readonly drafts = new Map<string, string>()
 
 	constructor() {
 		inject(DestroyRef).onDestroy(() => this.abort?.abort())
 
-		// switching the chat clears the conversation state
+		// switching the chat clears the conversation state; an unused "New chat" we leave is deleted,
+		// and what was typed in the composer is remembered per chat
 		effect(() => {
-			this.chatId()
+			const id = this.chatId()
+			untracked(() => {
+				const left = this.previousId
+				if (left && left !== id) this.leave(left)
+				this.previousId = id
+				this.draft.set(id ? (this.drafts.get(id) ?? '') : '')
+			})
 			this.abort?.abort()
 			this.streaming.set('')
 			this.sending.set(false)
@@ -158,6 +168,35 @@ export class ChatPage {
 	protected useSuggestion(text: string) {
 		this.draft.set(text)
 		this.composer()?.nativeElement.focus()
+	}
+
+	/** Leaving a chat: unsent text is remembered; an empty "New chat" (nothing typed) is deleted. */
+	private leave(id: string) {
+		const text = this.draft()
+		if (text.trim()) {
+			this.drafts.set(id, text)
+			return
+		}
+		this.drafts.delete(id)
+		if (this.sending()) return // the agent is working on it, so it is not an empty chat
+		const summary = this.chats.value()?.find((c) => c.id === id)
+		if (summary && (summary.locked || summary.running)) return
+
+		// it disappears from the list right away; the server is asked again before anything is deleted
+		this.chats.value.update((list) => list?.filter((c) => c.id !== id))
+		void this.discardIfEmpty(id)
+	}
+
+	/** Deletes the chat only if the server confirms it is still empty (no messages, no answer in progress). */
+	private async discardIfEmpty(id: string) {
+		try {
+			const fresh = (await this.api.listChats()).find((c) => c.id === id)
+			if (fresh && !fresh.locked && !fresh.running)
+				await this.api.deleteChat(id)
+		} catch {
+			// best-effort cleanup: the chat just stays if anything goes wrong
+		}
+		this.chats.reload()
 	}
 
 	protected async copy(text: string) {
@@ -233,6 +272,8 @@ export class ChatPage {
 		} finally {
 			this.deleting.set(false)
 		}
+		this.previousId = null
+		this.drafts.delete(chatId)
 		// the deleted chat disappears from the list right away; /chat redirects to the first chat or creates a new one
 		this.chats.value.update((list) => list?.filter((c) => c.id !== chatId))
 		await this.router.navigate(['/chat'])
@@ -242,6 +283,16 @@ export class ChatPage {
 	}
 
 	protected async newChat() {
+		// one empty "New chat" is enough: go to it instead of creating another
+		const empty = (await this.api.listChats()).find(
+			(c) => !c.locked && !c.running,
+		)
+		if (empty) {
+			if (empty.id !== this.chatId())
+				await this.router.navigate(['/chat', empty.id])
+			this.composer()?.nativeElement.focus()
+			return
+		}
 		const created = await this.api.createChat()
 		this.chats.reload()
 		await this.router.navigate(['/chat', created.id])
