@@ -372,14 +372,14 @@ export class ChatPage {
 		this.chats.reload()
 	}
 
-	protected async deleteChat() {
-		const chatId = this.chatId()
-		if (!chatId || this.deleting()) return
+	/** Pusty czat (bez wiadomości) usuwamy bez pytania, bo nie ma czego żałować. */
+	private async confirmDelete(): Promise<boolean> {
+		if (!this.messages().length) return true
 
 		// tytuł czatu to nazwa meczu, gdy agent wydał już werdykt
 		const summary = this.liveChat() ?? this.chat.value()
 		const p = summary?.prediction
-		const confirmed = await this.confirmation.confirm({
+		return this.confirmation.confirm({
 			title: p ? `Usunąć czat „${summary?.title}”?` : 'Usunąć ten czat?',
 			description: p
 				? `Zniknie też typ meczu: ${this.predictionLabel(p) ?? '?'}. Nie można tego cofnąć.`
@@ -387,7 +387,13 @@ export class ChatPage {
 			confirmLabel: 'Usuń czat',
 			destructive: true,
 		})
-		if (!confirmed) return
+	}
+
+	protected async deleteChat() {
+		const chatId = this.chatId()
+		if (!chatId || this.deleting()) return
+
+		if (!(await this.confirmDelete())) return
 
 		this.deleting.set(true)
 		try {
