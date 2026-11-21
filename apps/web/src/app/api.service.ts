@@ -5,6 +5,7 @@ import {
 } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core'
 import { firstValueFrom, type Observable } from 'rxjs'
+import { fetchNdjson } from './helpers/ndjson'
 import type {
 	AgentInfo,
 	ChatStreamEvent,
@@ -83,32 +84,29 @@ export class ApiService {
 		)
 	}
 
-	/** Sends a message and returns the stream of events (NDJSON) with the agent's answer. */
-	async *sendMessage(
+	/** Sends a message and returns the stream of events with the agent's answer. */
+	sendMessage(
 		chatId: string,
 		content: string,
 		signal?: AbortSignal,
 	): AsyncGenerator<ChatStreamEvent> {
-		const response = await fetch(`/api/chats/${chatId}/messages`, {
+		return fetchNdjson(`/api/chats/${chatId}/messages`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ content }),
 			signal,
 		})
-		yield* this.readEvents(response)
 	}
 
 	/**
 	 * Attaches to the answer the agent is writing right now (e.g. after a page refresh): it first
-	 * gets the text produced so far, then the rest live. Returns nothing when the agent is idle.
+	 * gets the text produced so far, then the rest live. Yields nothing when the agent is idle.
 	 */
-	async *attach(
+	attach(
 		chatId: string,
 		signal?: AbortSignal,
 	): AsyncGenerator<ChatStreamEvent> {
-		const response = await fetch(`/api/chats/${chatId}/stream`, { signal })
-		if (response.status === 204) return
-		yield* this.readEvents(response)
+		return fetchNdjson(`/api/chats/${chatId}/stream`, { signal })
 	}
 
 	/** Turns an HTTP error into a plain Error with the message from the server. */
@@ -119,36 +117,6 @@ export class ApiService {
 			if (e instanceof HttpErrorResponse)
 				throw new Error(e.error?.message ?? `Error ${e.status}`)
 			throw e
-		}
-	}
-
-	private async *readEvents(
-		response: Response,
-	): AsyncGenerator<ChatStreamEvent> {
-		if (!response.ok || !response.body) {
-			const body = (await response.json().catch(() => null)) as {
-				message?: string
-			} | null
-			throw new Error(body?.message ?? `Error ${response.status}`)
-		}
-
-		const reader = response.body
-			.pipeThrough(new TextDecoderStream())
-			.getReader()
-		let buffer = ''
-		for (;;) {
-			const { done, value } = await reader.read()
-			if (done) break
-			buffer += value
-			for (
-				let newline = buffer.indexOf('\n');
-				newline >= 0;
-				newline = buffer.indexOf('\n')
-			) {
-				const line = buffer.slice(0, newline).trim()
-				buffer = buffer.slice(newline + 1)
-				if (line) yield JSON.parse(line) as ChatStreamEvent
-			}
 		}
 	}
 }

@@ -21,7 +21,9 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
 import { ConfirmationService } from '../../confirmation/confirmation.service'
-import { MarkdownPipe } from '../../markdown.pipe'
+import { MarkdownPipe } from '../../helpers/markdown.pipe'
+import { predictionLabel, predictionParts } from '../../helpers/prediction'
+import { selectableItem } from '../../helpers/selectable-item'
 import type {
 	Chat,
 	ChatStreamEvent,
@@ -29,8 +31,6 @@ import type {
 	Message,
 	PromptVersion,
 } from '../../models'
-import { predictionLabel, predictionParts } from '../../prediction'
-import { selectableItem } from '../../selectable-item'
 
 @Component({
 	selector: 'app-chat-page',
@@ -365,22 +365,26 @@ export class ChatPage {
 		try {
 			for await (const event of events) {
 				if (this.chatId() !== chatId) return // the user moved on to another chat
-				if (event.type === 'delta') {
-					this.streaming.update((text) => text + event.text)
-				} else if (event.type === 'error') {
-					finished = true
-					this.error.set(event.message)
-					this.streaming.set('')
-					// the server rolls back a failed first message - we restore the state and hand the text back for a retry
-					if (sentContent && !this.messages().some((m) => m.id > 0))
-						this.draft.set(sentContent)
-					this.chat.reload()
-				} else {
-					finished = true
-					this.messages.update((list) => [...list, event.message])
-					this.liveChat.set(event.chat)
-					this.streaming.set('')
-					this.chats.reload()
+				switch (event.type) {
+					case 'delta':
+						this.streaming.update((text) => text + event.text)
+						break
+					case 'error':
+						finished = true
+						this.error.set(event.message)
+						this.streaming.set('')
+						// the server rolls back a failed first message - we restore the state and hand the text back for a retry
+						if (sentContent && !this.messages().some((m) => m.id > 0))
+							this.draft.set(sentContent)
+						this.chat.reload()
+						break
+					case 'done':
+						finished = true
+						this.messages.update((list) => [...list, event.message])
+						this.liveChat.set(event.chat)
+						this.streaming.set('')
+						this.chats.reload()
+						break
 				}
 			}
 			// the stream ended without a result (e.g. the agent finished before we attached) - take the state from the server

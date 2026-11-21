@@ -13,9 +13,9 @@ import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
 import { ApiService } from '../../api.service'
 import { ConfirmationService } from '../../confirmation/confirmation.service'
-import { diffLines } from '../../line-diff'
+import { diffLines } from '../../helpers/line-diff'
+import { selectableItem } from '../../helpers/selectable-item'
 import type { PromptVersion } from '../../models'
-import { selectableItem } from '../../selectable-item'
 
 @Component({
 	selector: 'app-agent-page',

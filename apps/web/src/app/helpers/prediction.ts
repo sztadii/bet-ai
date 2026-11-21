@@ -1,4 +1,4 @@
-import type { Prediction } from './models'
+import type { Prediction } from '../models'
 
 type PredictionLike = Pick<Prediction, 'score' | 'pick' | 'confidence'>
 
