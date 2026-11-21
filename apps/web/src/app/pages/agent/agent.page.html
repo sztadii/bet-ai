@@ -1,5 +1,5 @@
 <div class="grid h-full grid-cols-[19rem_1fr]">
-	<!-- wersje promptu -->
+	<!-- prompt versions -->
 	<aside class="flex min-h-0 flex-col border-r bg-card/50">
 		<div class="flex h-14 shrink-0 items-center justify-between border-b px-5">
 			<h2 class="flex items-center gap-2 text-base font-semibold">
@@ -65,7 +65,7 @@
 		</ul>
 	</aside>
 
-	<!-- edytor -->
+	<!-- editor -->
 	<section class="flex min-h-0 flex-col">
 		<div class="flex h-14 shrink-0 items-center gap-4 border-b bg-card/80 px-6 backdrop-blur-md">
 			<h1 class="text-base font-semibold">Agent prompt</h1>
@@ -245,8 +245,11 @@
 						<button hlmBtn class="shadow-sm" [disabled]="!canCreate() || saving()" (click)="create()">
 							{{ saving() ? 'Saving…' : 'Create v' + nextVersion() }}
 						</button>
+						<button hlmBtn variant="outline" class="bg-card shadow-xs" [disabled]="saving()" (click)="cancelNew()">
+							Cancel
+						</button>
 					}
-					@if (dirty()) {
+					@if (base() && dirty()) {
 						<button hlmBtn variant="outline" [disabled]="saving()" (click)="cancel()">Discard changes</button>
 					}
 					@if (error(); as e) {

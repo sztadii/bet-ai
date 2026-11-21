@@ -3,9 +3,9 @@ import type { Prediction } from './models'
 type PredictionLike = Pick<Prediction, 'score' | 'pick' | 'confidence'>
 
 export interface PredictionParts {
-	/** Przewidywany wynik (np. „3:1"); gdy agent go nie podał, typ 1/X/2. */
+	/** The predicted score (e.g. "3:1"); when the agent did not give one, the 1/X/2 pick. */
 	result: string
-	/** Pewność z procentem (np. „70%"). */
+	/** Confidence with a percent sign (e.g. "70%"). */
 	confidence: string | null
 }
 
@@ -20,7 +20,7 @@ export function predictionParts(
 	}
 }
 
-/** Jedna linia tekstu, np. „3:1 (70%)". */
+/** A single line of text, e.g. "3:1 (70%)". */
 export function predictionLabel(
 	p: PredictionLike | null | undefined,
 ): string | null {

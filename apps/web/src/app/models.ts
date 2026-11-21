@@ -6,7 +6,7 @@ export interface PromptVersion {
 	content: string
 	isActive: boolean
 	createdAt: string
-	/** Ile rozmów używa tej wersji (z nimi nie da się jej usunąć). */
+	/** How many chats use this version (a version in use cannot be deleted). */
 	chatCount: number
 }
 
@@ -21,7 +21,7 @@ export interface AgentInfo {
 	footer: string
 }
 
-/** Wersja promptu wraz z modelem, na którym działa sesja czatu. */
+/** The prompt version together with the model the chat session runs on. */
 export interface VersionRef {
 	id: number
 	version: number
@@ -69,9 +69,9 @@ export interface ChatSummary {
 	id: string
 	title: string
 	createdAt: string
-	/** po wysłaniu pierwszej wiadomości wersja promptu i model są zablokowane */
+	/** once the first message is sent, the prompt version and model are locked */
 	locked: boolean
-	/** agent właśnie odpowiada - po odświeżeniu strony można się podpiąć pod jego odpowiedź */
+	/** the agent is answering right now - after a page refresh you can attach to its answer */
 	running: boolean
 	promptVersion: VersionRef
 	prediction: Prediction | null

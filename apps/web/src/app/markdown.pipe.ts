@@ -2,8 +2,8 @@ import { Pipe, type PipeTransform } from '@angular/core'
 import { marked } from 'marked'
 
 /**
- * Zamienia markdown odpowiedzi agenta na HTML. Wynik trafia do `[innerHTML]`, które Angular
- * sanityzuje (usuwa skrypty i niebezpieczne atrybuty). Linki otwierają się w nowej karcie.
+ * Turns the agent's markdown answer into HTML. The result goes into `[innerHTML]`, which Angular
+ * sanitizes (removes scripts and unsafe attributes). Links open in a new tab.
  */
 @Pipe({ name: 'markdown' })
 export class MarkdownPipe implements PipeTransform {

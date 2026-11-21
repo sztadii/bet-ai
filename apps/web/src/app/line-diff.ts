@@ -3,14 +3,14 @@ export interface DiffLine {
 	text: string
 }
 
-/** Pusty tekst to zero linii (a nie jedna pusta), żeby diff z pustym tekstem nie liczył fałszywego `−1`. */
+/** Empty text is zero lines (not one empty line), so a diff against empty text does not count a false `−1`. */
 function toLines(text: string): string[] {
 	return text === '' ? [] : text.split('\n')
 }
 
 /**
- * Różnica między dwoma tekstami linia po linii (najdłuższy wspólny podciąg).
- * Prompty mają kilkadziesiąt linii, więc pełna tablica LCS (O(n*m)) jest tu w zupełności wystarczająca.
+ * Line-by-line difference between two texts (longest common subsequence).
+ * Prompts have a few dozen lines, so a full LCS table (O(n*m)) is more than enough here.
  */
 export function diffLines(before: string, after: string): DiffLine[] {
 	const a = toLines(before)

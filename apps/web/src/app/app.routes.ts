@@ -3,7 +3,7 @@ import { firstChatGuard } from './first-chat.guard'
 
 export const routes: Routes = [
 	{ path: '', pathMatch: 'full', redirectTo: 'chat' },
-	// zawsze przekierowuje (patrz guard), więc nie ma tu komponentu
+	// always redirects (see the guard), so there is no component here
 	{
 		path: 'chat',
 		pathMatch: 'full',

@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Injectable, OnModuleDestroy } from '@nestjs/common'
 
-/** Czaty mają id w postaci UUID (a nie rosnących liczb), więc URL-e nie "puchną" po usuwaniu czatów. */
+/** Chats have UUID ids (not increasing numbers), so URLs don't "bloat" after deleting chats. */
 const CHAT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS chat_sessions (
   id TEXT PRIMARY KEY,
@@ -74,7 +74,7 @@ export class DbService implements OnModuleDestroy {
 		this.migrateChatIdsToUuid()
 	}
 
-	/** Model był kiedyś częścią wersji promptu - teraz należy do sesji czatu. */
+	/** The model used to be part of the prompt version - now it belongs to the chat session. */
 	private migrate() {
 		const columns = (table: string) =>
 			this.all<{ name: string }>(
@@ -101,9 +101,9 @@ export class DbService implements OnModuleDestroy {
 	}
 
 	/**
-	 * Czaty miały liczbowe id (AUTOINCREMENT rosło bez końca, np. /chat/16 przy jednym czacie).
-	 * Przebudowujemy tabele z zachowaniem danych: każdy czat dostaje UUID, a wiadomości i predykcje
-	 * wskazują na nowe id.
+	 * Chats had numeric ids (AUTOINCREMENT grew forever, e.g. /chat/16 with a single chat).
+	 * We rebuild the tables while keeping the data: every chat gets a UUID, and messages and predictions
+	 * point to the new id.
 	 */
 	private migrateChatIdsToUuid() {
 		const idType = this.get<{ type: string }>(
@@ -111,7 +111,7 @@ export class DbService implements OnModuleDestroy {
 		)?.type
 		if (idType?.toUpperCase() !== 'INTEGER') return
 
-		// klucze obce wyłączamy poza transakcją (PRAGMA w transakcji nic nie robi)
+		// foreign keys are disabled outside the transaction (PRAGMA inside a transaction does nothing)
 		this.db.exec('PRAGMA foreign_keys = OFF')
 		try {
 			this.transaction(() => {
@@ -130,7 +130,7 @@ export class DbService implements OnModuleDestroy {
 				))
 					addMapping.run(id, randomUUID())
 
-				// kolejność wstawiania (ORDER BY) zachowuje kolejność tworzenia czatów (rowid)
+				// the insertion order (ORDER BY) preserves the order in which chats were created (rowid)
 				this.db.exec(`
           INSERT INTO chat_sessions (id, claude_session_id, started, model, prompt_version_id, match_id, created_at)
             SELECT m.new_id, o.claude_session_id, o.started, o.model, o.prompt_version_id, o.match_id, o.created_at
@@ -192,7 +192,7 @@ export class DbService implements OnModuleDestroy {
 
 export type SqlParam = string | number | null
 
-/** SQLite zwraca czas UTC bez strefy ("2026-01-01 12:00:00") - zamieniamy na ISO. */
+/** SQLite returns UTC time without a zone ("2026-01-01 12:00:00") - we convert it to ISO. */
 export function toIso(sqliteTime: string): string {
 	return `${sqliteTime.replace(' ', 'T')}Z`
 }

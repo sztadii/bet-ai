@@ -9,7 +9,7 @@ export interface ClaudeRunOptions {
 	systemPrompt: string
 	model: string
 	claudeSessionId: string
-	/** false przy pierwszej wiadomości (--session-id), true przy kolejnych (--resume) */
+	/** false for the first message (--session-id), true for later ones (--resume) */
 	resume: boolean
 	signal?: AbortSignal
 }
@@ -27,15 +27,15 @@ interface StreamLine {
 	}
 }
 
-/** Wrapper na lokalne `claude` CLI (tryb --print, stream-json). */
+/** Wrapper around the local `claude` CLI (--print mode, stream-json). */
 @Injectable()
 export class ClaudeService {
-	/** Stały katalog roboczy - sesje Claude są przypisane do katalogu, więc --resume musi używać tego samego. */
+	/** Fixed working directory - Claude sessions are tied to a directory, so --resume must use the same one. */
 	private readonly cwd = resolve(
 		process.env.AGENT_CWD ?? '../../data/agent-cwd',
 	)
 
-	/** Strumieniuje tekst odpowiedzi. Rzuca błąd, gdy CLI zakończy się niepowodzeniem. */
+	/** Streams the answer text. Throws when the CLI exits with a failure. */
 	async *run(options: ClaudeRunOptions): AsyncGenerator<ClaudeEvent> {
 		mkdirSync(this.cwd, { recursive: true })
 
@@ -71,7 +71,7 @@ export class ClaudeService {
 			child.on('error', rejectExit)
 			child.on('close', resolveExit)
 		})
-		exited.catch(() => undefined) // błąd (np. abort) obsłużymy niżej
+		exited.catch(() => undefined) // the error (e.g. abort) is handled below
 
 		child.stdin.on('error', () => undefined)
 		child.stdin.end(options.prompt)
@@ -91,7 +91,7 @@ export class ClaudeService {
 
 				if (parsed.type === 'stream_event' && parsed.event) {
 					const { event } = parsed
-					// kolejne bloki tekstu (np. po użyciu narzędzia) oddzielamy pustą linią
+					// we separate consecutive text blocks (e.g. after a tool call) with a blank line
 					if (
 						event.type === 'content_block_start' &&
 						event.content_block?.type === 'text' &&

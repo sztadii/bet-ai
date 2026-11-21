@@ -5,11 +5,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { DbService } from './db.service.js'
 
 describe('DbService migration', () => {
-	it('przenosi model z wersji promptu do sesji czatu', () => {
+	it('moves the model from the prompt version to the chat session', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'bet-ai-'))
 		const path = join(dir, 'old.sqlite')
 
-		// stary schemat: model w prompt_versions, brak modelu w chat_sessions
+		// old schema: model in prompt_versions, no model in chat_sessions
 		const old = new DatabaseSync(path)
 		old.exec(`
       CREATE TABLE prompt_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, version INTEGER NOT NULL UNIQUE,
@@ -46,11 +46,11 @@ describe('DbService migration', () => {
 		}
 	})
 
-	it('zamienia liczbowe id czatów na UUID i zachowuje wiadomości oraz predykcje', () => {
+	it('turns numeric chat ids into UUIDs and keeps the messages and predictions', () => {
 		const dir = mkdtempSync(join(tmpdir(), 'bet-ai-'))
 		const path = join(dir, 'old-ids.sqlite')
 
-		// schemat sprzed UUID: id czatów to rosnące liczby (z "dziurami" po usuniętych czatach)
+		// schema from before UUIDs: chat ids are increasing numbers (with "gaps" left by deleted chats)
 		const old = new DatabaseSync(path)
 		old.exec(`
       PRAGMA foreign_keys = ON;
@@ -91,7 +91,7 @@ describe('DbService migration', () => {
 			for (const { id } of sessions)
 				expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-/)
 
-			// wiadomości i predykcja wskazują na nowe id właściwego czatu
+			// messages and the prediction point to the new id of the right chat
 			const newer = sessions[1].id
 			expect(
 				db.all(

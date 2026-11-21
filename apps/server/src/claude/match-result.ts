@@ -12,7 +12,7 @@ export interface MatchResult {
 const OPEN_TAG = '<match_result>'
 const BLOCK_RE = /<match_result>([\s\S]*?)<\/match_result>/g
 
-/** Instrukcja formatu doklejana do KAŻDEGO promptu agenta (poza edytowalnym promptem użytkownika). */
+/** Format instruction appended to EVERY agent prompt (outside the user-editable prompt). */
 export const RESULT_FOOTER = `
 ---
 RESPONSE FORMAT (technical requirement of the app):
@@ -46,7 +46,7 @@ function asString(value: unknown): string | null {
 	return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
-/** Zwraca ostatni poprawny blok <match_result> z tekstu oraz tekst bez wszystkich takich bloków. */
+/** Returns the last valid <match_result> block from the text, and the text without any such blocks. */
 export function extractMatchResult(text: string): {
 	cleanText: string
 	result: MatchResult | null
@@ -80,20 +80,20 @@ export function extractMatchResult(text: string): {
 				summary: asString(raw.summary),
 			}
 		} catch {
-			// niepoprawny JSON - ignorujemy ten blok
+			// invalid JSON - ignore this block
 		}
 	}
 
 	const cleanText = text
 		.replace(BLOCK_RE, '')
-		.replace(/<match_result>[\s\S]*$/, '') // niedomknięty blok
+		.replace(/<match_result>[\s\S]*$/, '') // unclosed block
 		.trimEnd()
 	return { cleanText, result }
 }
 
 /**
- * Filtr dla strumienia tekstu: przepuszcza tekst, ale wstrzymuje wszystko od początku
- * bloku <match_result> (oraz końcówkę, która może być początkiem tagu).
+ * Filter for the text stream: passes text through, but holds back everything from the start of a
+ * <match_result> block (and a tail that may be the beginning of a tag).
  */
 export class StreamFilter {
 	private buffer = ''
@@ -120,7 +120,7 @@ export class StreamFilter {
 			}
 		}
 
-		// nie cofamy się, jeśli coś już wysłaliśmy
+		// we do not step back if we have already sent something
 		const out =
 			safeEnd > this.emitted ? this.buffer.slice(this.emitted, safeEnd) : ''
 		this.emitted = Math.max(this.emitted, safeEnd)

@@ -33,7 +33,7 @@ export interface PromptVersion {
 	content: string
 	isActive: boolean
 	createdAt: string
-	/** Ile rozmów używa tej wersji (z nią nie da się jej usunąć). */
+	/** How many chats use this version (a version in use cannot be deleted). */
 	chatCount: number
 }
 
@@ -82,7 +82,7 @@ export class AgentService implements OnModuleInit {
 		return toVersion(row)
 	}
 
-	/** Nowa wersja (kolejny numer) - od razu aktywna. Treść może pochodzić z innej wersji albo od zera. */
+	/** A new version (next number) - active right away. The content may come from another version or from scratch. */
 	create(content: string): PromptVersion {
 		const trimmed = this.clean(content)
 
@@ -100,7 +100,7 @@ export class AgentService implements OnModuleInit {
 		return this.get(id)
 	}
 
-	/** Zmienia treść istniejącej wersji w miejscu: numer i aktywność zostają, czaty na niej używają nowej treści. */
+	/** Changes the content of an existing version in place: the number and active state stay, chats on it use the new content. */
 	update(id: number, content: string): PromptVersion {
 		const trimmed = this.clean(content)
 		this.get(id)
@@ -112,7 +112,7 @@ export class AgentService implements OnModuleInit {
 		return this.get(id)
 	}
 
-	/** Usuwa wersję, której nie używa żadna rozmowa (np. próbną). Aktywnej wersji nie można usunąć. */
+	/** Deletes a version that no chat uses (e.g. a trial one). The active version cannot be deleted. */
 	remove(id: number): void {
 		const version = this.get(id)
 		if (version.isActive)

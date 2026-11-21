@@ -40,7 +40,7 @@ export class AgentPage {
 	] as const
 	protected readonly tab = signal<'edit' | 'preview' | 'changes'>('edit')
 
-	/** Wersja wczytana do edytora; `null`, gdy piszemy nową wersję od zera (albo lista jeszcze się ładuje). */
+	/** The version loaded into the editor; `null` when we are writing a new version from scratch (or the list is still loading). */
 	protected readonly baseId = signal<number | null>(null)
 	protected readonly creating = signal(false)
 	protected readonly draft = signal('')
@@ -55,22 +55,22 @@ export class AgentPage {
 			Math.max(0, ...(this.versions.value() ?? []).map((v) => v.version)) + 1,
 	)
 
-	/** "Update vN": treść różni się od wczytanej wersji (serwer i tak przycina białe znaki). */
+	/** "Update vN": the content differs from the loaded version (the server trims whitespace anyway). */
 	protected readonly canUpdate = computed(() => {
 		const base = this.base()
 		const content = this.draft().trim()
 		return !!base && !!content && content !== base.content.trim()
 	})
-	/** "Save as v(N+1)": zawsze, gdy w edytorze coś jest - także bez zmian, czyli kopia wczytanej wersji. */
+	/** "Save as v(N+1)": whenever the editor has anything - also unchanged, i.e. a copy of the loaded version. */
 	protected readonly canCreate = computed(() => !!this.draft().trim())
 
-	/** Usunąć można wersję, która nie jest aktywna i nie ma rozmów. */
+	/** A version can be deleted when it is not active and has no chats. */
 	protected readonly canDelete = computed(() => {
 		const base = this.base()
 		return !!base && !base.isActive && base.chatCount === 0
 	})
 
-	/** Są niezapisane zmiany (też o same białe znaki) - można je odrzucić. Nowa wersja: cokolwiek wpisano. */
+	/** There are unsaved changes (even whitespace-only) - they can be discarded. New version: anything typed. */
 	protected readonly dirty = computed(() => {
 		const base = this.base()
 		return base ? this.draft() !== base.content : !!this.draft().trim()
@@ -86,7 +86,7 @@ export class AgentPage {
 		}
 	})
 
-	/** Różnica między wczytaną wersją (albo pustym tekstem) a tym, co jest w edytorze, linia po linii. */
+	/** The difference between the loaded version (or empty text) and what is in the editor, line by line. */
 	protected readonly diff = computed(() => {
 		const base = this.base()
 		return diffLines(base?.content ?? '', this.draft())
@@ -99,7 +99,7 @@ export class AgentPage {
 	private initialized = false
 
 	constructor() {
-		// po pierwszym załadowaniu wczytaj aktywną wersję do edytora
+		// after the first load, load the active version into the editor
 		effect(() => {
 			const list = this.versions.value()
 			if (list && !this.initialized) {
@@ -117,8 +117,12 @@ export class AgentPage {
 		this.error.set(null)
 	}
 
-	/** Pusty edytor na zupełnie nową wersję (kolejny numer). */
+	/** The version we came from before "+ New" - where "Cancel" returns to. */
+	private cameFromId: number | null = null
+
+	/** An empty editor for a completely new version (next number). */
 	protected startNew() {
+		if (!this.creating()) this.cameFromId = this.baseId()
 		this.creating.set(true)
 		this.baseId.set(null)
 		this.draft.set('')
@@ -126,21 +130,30 @@ export class AgentPage {
 		this.tab.set('edit')
 	}
 
-	/** Klawiatura na elemencie wersji (Enter/Spacja); klawisze wciśnięte na przycisku w środku są pomijane. */
+	/** Keyboard on a version item (Enter/Space); keys pressed on a button inside are ignored. */
 	protected onCardKey(event: Event, version: PromptVersion) {
 		if (event.target !== event.currentTarget) return
 		event.preventDefault()
 		this.load(version)
 	}
 
-	/** Odrzuca niezapisane zmiany: wraca do treści wczytanej wersji albo czyści edytor nowej. */
+	/** Discards unsaved changes: goes back to the loaded version's content. */
 	protected cancel() {
 		const base = this.base()
 		if (base) this.load(base)
-		else this.draft.set('')
 	}
 
-	/** Zapisuje zmiany w wczytanej wersji (numer i aktywność zostają). */
+	/** Leaves the new-version editor (the draft is dropped) and goes back to the version we came from. */
+	protected cancelNew() {
+		const list = this.versions.value() ?? []
+		const back =
+			list.find((v) => v.id === this.cameFromId) ??
+			list.find((v) => v.isActive) ??
+			list[0]
+		if (back) this.load(back)
+	}
+
+	/** Saves changes to the loaded version (the number and active state stay). */
 	protected async update() {
 		const base = this.base()
 		if (!base) return
@@ -154,7 +167,7 @@ export class AgentPage {
 		})
 	}
 
-	/** Zapisuje treść z edytora jako nową wersję (kolejny numer, od razu aktywną). */
+	/** Saves the editor content as a new version (next number, active right away). */
 	protected async create() {
 		await this.run(async () => {
 			const created = await this.api.saveVersion(this.draft())
@@ -184,7 +197,7 @@ export class AgentPage {
 			const rest = (this.versions.value() ?? []).filter((v) => v.id !== base.id)
 			this.versions.value.set(rest)
 			this.versions.reload()
-			// po usunięciu wracamy do aktywnej wersji
+			// after deletion we go back to the active version
 			const next = rest.find((v) => v.isActive) ?? rest[0]
 			if (next) this.load(next)
 		})

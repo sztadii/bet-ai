@@ -9,7 +9,7 @@ import {
 
 export type { ConfirmationOptions } from './confirmation-dialog'
 
-/** Lekkie tło za modalem (zamiast ciężkiej, ciemnej zasłony), żeby pasowało do jasnego UI. */
+/** A light backdrop behind the modal (instead of a heavy, dark veil) so it fits the light UI. */
 const OVERLAY_CLASS =
 	'data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 isolate bg-foreground/20 duration-150 supports-backdrop-filter:backdrop-blur-[3px]'
 

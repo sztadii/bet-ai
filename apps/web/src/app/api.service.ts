@@ -18,14 +18,14 @@ import type {
 export class ApiService {
 	private readonly http = inject(HttpClient)
 
-	/** dostępne modele, model domyślny i stopka formatu */
+	/** available models, the default model and the format footer */
 	readonly info = httpResource<AgentInfo>(() => '/api/agent')
 
 	modelLabel(id: string): string {
 		return this.info.value()?.models.find((m) => m.id === id)?.label ?? id
 	}
 
-	/** Czaty od najnowszego. */
+	/** Chats, newest first. */
 	listChats(): Promise<ChatSummary[]> {
 		return firstValueFrom(this.http.get<ChatSummary[]>('/api/chats'))
 	}
@@ -34,7 +34,7 @@ export class ApiService {
 		return firstValueFrom(this.http.post<ChatSummary>('/api/chats', {}))
 	}
 
-	/** Działa tylko, dopóki w czacie nie ma wiadomości (serwer zwróci 409). */
+	/** Only works while the chat has no messages (the server returns 409). */
 	updateChat(
 		id: string,
 		patch: { promptVersionId?: number; model?: string },
@@ -44,26 +44,26 @@ export class ApiService {
 		)
 	}
 
-	/** Usuwa czat razem z wiadomościami i typem meczu (serwer: 409, gdy agent właśnie odpowiada). */
+	/** Deletes a chat together with its messages and prediction (server: 409 while the agent is answering). */
 	deleteChat(id: string): Promise<void> {
 		return this.call(this.http.delete<void>(`/api/chats/${id}`))
 	}
 
-	/** Nowa wersja promptu (kolejny numer, od razu aktywna) z podanej treści. */
+	/** A new prompt version (next number, active right away) from the given content. */
 	saveVersion(content: string): Promise<PromptVersion> {
 		return this.call(
 			this.http.post<PromptVersion>('/api/agent/versions', { content }),
 		)
 	}
 
-	/** Zmienia treść istniejącej wersji w miejscu. */
+	/** Changes the content of an existing version in place. */
 	updateVersion(id: number, content: string): Promise<PromptVersion> {
 		return this.call(
 			this.http.put<PromptVersion>(`/api/agent/versions/${id}`, { content }),
 		)
 	}
 
-	/** Usuwa wersję, której nie używa żadna rozmowa (serwer: 409 w przeciwnym razie). */
+	/** Deletes a version that no chat uses (server: 409 otherwise). */
 	deleteVersion(id: number): Promise<void> {
 		return this.call(this.http.delete<void>(`/api/agent/versions/${id}`))
 	}
@@ -83,7 +83,7 @@ export class ApiService {
 		)
 	}
 
-	/** Wysyła wiadomość i zwraca strumień zdarzeń (NDJSON) z odpowiedzią agenta. */
+	/** Sends a message and returns the stream of events (NDJSON) with the agent's answer. */
 	async *sendMessage(
 		chatId: string,
 		content: string,
@@ -99,8 +99,8 @@ export class ApiService {
 	}
 
 	/**
-	 * Podpina się pod odpowiedź, którą agent właśnie pisze (np. po odświeżeniu strony): najpierw
-	 * dostaje tekst, który już powstał, potem resztę na żywo. Nic nie zwraca, gdy agent nie pracuje.
+	 * Attaches to the answer the agent is writing right now (e.g. after a page refresh): it first
+	 * gets the text produced so far, then the rest live. Returns nothing when the agent is idle.
 	 */
 	async *attach(
 		chatId: string,
@@ -111,7 +111,7 @@ export class ApiService {
 		yield* this.readEvents(response)
 	}
 
-	/** Zamienia błąd HTTP na zwykły Error z komunikatem z serwera. */
+	/** Turns an HTTP error into a plain Error with the message from the server. */
 	private async call<T>(request: Observable<T>): Promise<T> {
 		try {
 			return await firstValueFrom(request)

@@ -47,18 +47,18 @@ export class ChatController {
 		this.chat.remove(id)
 	}
 
-	/** Odpowiedź jako strumień NDJSON: {type:'delta'|'done'|'error', ...} w osobnych liniach. */
+	/** The answer as an NDJSON stream: {type:'delta'|'done'|'error', ...} on separate lines. */
 	@Post(':id/messages')
 	async send(
 		@Param('id', ParseUUIDPipe) id: string,
 		@Body() body: { content: string },
 		@Res() res: Response,
 	) {
-		// błędy walidacji lecą tu, przed nagłówkami strumienia, więc wracają jako normalny kod HTTP
+		// validation errors are thrown here, before the stream headers, so they come back as a normal HTTP status
 		await this.stream(this.chat.start(id, body?.content), res)
 	}
 
-	/** Podpina się pod trwającą odpowiedź agenta (np. po odświeżeniu strony); 204, gdy agent nie pracuje. */
+	/** Attaches to the agent's answer in progress (e.g. after a page refresh); 204 when the agent is idle. */
 	@Get(':id/stream')
 	async attach(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
 		const run = this.chat.activeRun(id)
@@ -70,7 +70,7 @@ export class ChatController {
 	}
 
 	private async stream(run: ChatRun, res: Response) {
-		// zamknięcie połączenia tylko odpina słuchacza - agent pracuje dalej i zapisze odpowiedź
+		// closing the connection only detaches the listener - the agent keeps working and saves the answer
 		const closed = new AbortController()
 		res.on('close', () => closed.abort())
 

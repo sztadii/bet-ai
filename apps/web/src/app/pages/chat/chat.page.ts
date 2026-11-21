@@ -50,7 +50,7 @@ export class ChatPage {
 	private readonly router = inject(Router)
 	private readonly confirmation = inject(ConfirmationService)
 
-	/** Pigułki prompt/model w nagłówku: białe kafelki z ikoną i etykietą, wysokość jak przycisk kosza. */
+	/** Prompt/model pills in the header: white tiles with an icon and a label, same height as the Delete button. */
 	protected readonly pillClass =
 		'relative inline-flex h-10 items-center gap-2.5 rounded-xl border bg-card px-3.5 text-sm font-medium shadow-xs'
 	protected readonly pillInteractiveClass =
@@ -58,7 +58,7 @@ export class ChatPage {
 	protected readonly selectClass =
 		'cursor-pointer appearance-none bg-transparent pr-5 font-semibold text-foreground outline-none'
 
-	/** parametr :id z URL (withComponentInputBinding) */
+	/** the :id URL parameter (withComponentInputBinding) */
 	readonly id = input<string>()
 	protected readonly chatId = computed(() => this.id() ?? null)
 
@@ -70,12 +70,12 @@ export class ChatPage {
 		this.chatId() ? `/api/chats/${this.chatId()}` : undefined,
 	)
 
-	/** wiadomości z serwera + te dopisane lokalnie w trakcie rozmowy */
+	/** messages from the server + those appended locally during the conversation */
 	protected readonly messages = linkedSignal<Message[]>(
 		() => this.chat.value()?.messages ?? [],
 	)
 	protected readonly liveChat = signal<ChatSummary | null>(null)
-	/** po wysłaniu pierwszej wiadomości (także w trakcie odpowiedzi) agent jest zablokowany */
+	/** after the first message is sent (also while the answer is in progress) the agent is locked */
 	protected readonly locked = computed(
 		() =>
 			this.sending() || (this.liveChat() ?? this.chat.value())?.locked === true,
@@ -98,7 +98,7 @@ export class ChatPage {
 	constructor() {
 		inject(DestroyRef).onDestroy(() => this.abort?.abort())
 
-		// przełączenie czatu czyści stan rozmowy
+		// switching the chat clears the conversation state
 		effect(() => {
 			this.chatId()
 			this.abort?.abort()
@@ -108,7 +108,7 @@ export class ChatPage {
 			this.liveChat.set(null)
 		})
 
-		// czat, którego nie ma (np. usunięty albo stary adres) - wracamy do /chat, który wybierze pierwszy czat
+		// the chat does not exist (e.g. deleted or an old URL) - go back to /chat, which picks the first chat
 		effect(() => {
 			const error = this.chat.error()
 			if (
@@ -118,7 +118,7 @@ export class ChatPage {
 				void this.router.navigate(['/chat'], { replaceUrl: true })
 		})
 
-		// po odświeżeniu strony agent może jeszcze pracować - podpinamy się pod jego odpowiedź
+		// after a page refresh the agent may still be working - attach to its answer
 		effect(() => {
 			const chat = this.chat.value()
 			if (!chat?.running || chat.id !== this.chatId()) return
@@ -126,7 +126,7 @@ export class ChatPage {
 			void this.attach(chat.id)
 		})
 
-		// auto-scroll na dół
+		// auto-scroll to the bottom
 		effect(() => {
 			this.messages()
 			this.streaming()
@@ -138,19 +138,19 @@ export class ChatPage {
 		})
 	}
 
-	/** Przykłady w pustym czacie: kliknięcie wpisuje je do pola, a Enter wysyła. */
+	/** Examples in an empty chat: clicking one puts it in the field, and Enter sends it. */
 	protected readonly suggestions = [
 		'Arsenal vs Chelsea',
 		'Real Madrid vs Barcelona, La Liga',
 		'Legia Warsaw vs Lech Poznań, Ekstraklasa',
 	]
 
-	/** Czat, w którym agent właśnie pracuje (z serwera albo z tej karty). */
+	/** The chat in which the agent is working right now (from the server or from this tab). */
 	protected isRunning(chat: ChatSummary): boolean {
 		return chat.running || (this.sending() && chat.id === this.chatId())
 	}
 
-	/** Tekst odpowiedzi skopiowany przed chwilą (do krótkiego "Copied"). */
+	/** The answer text copied a moment ago (for a short "Copied"). */
 	protected readonly copied = signal<string | null>(null)
 
 	protected readonly predictionLabel = predictionLabel
@@ -168,7 +168,7 @@ export class ChatPage {
 			this.copied.set(text)
 			setTimeout(() => this.copied() === text && this.copied.set(null), 1500)
 		} catch {
-			// schowek niedostępny (np. brak uprawnień) - nic nie robimy
+			// clipboard unavailable (e.g. no permission) - do nothing
 		}
 	}
 
@@ -187,11 +187,11 @@ export class ChatPage {
 		this.chats.reload()
 	}
 
-	/** Pusty czat (bez wiadomości) usuwamy bez pytania, bo nie ma czego żałować. */
+	/** An empty chat (no messages) is deleted without asking, since there is nothing to regret. */
 	private async confirmDelete(): Promise<boolean> {
 		if (!this.messages().length) return true
 
-		// tytuł czatu to nazwa meczu, gdy agent wydał już werdykt
+		// the chat title is the match name once the agent has given a verdict
 		const summary = this.liveChat() ?? this.chat.value()
 		const p = summary?.prediction
 		return this.confirmation.confirm({
@@ -219,8 +219,12 @@ export class ChatPage {
 		} finally {
 			this.deleting.set(false)
 		}
-		this.chats.reload()
+		// the deleted chat disappears from the list right away; /chat redirects to the first chat or creates a new one
+		this.chats.value.update((list) => list?.filter((c) => c.id !== chatId))
 		await this.router.navigate(['/chat'])
+		// we fetch the list only AFTER the navigation: earlier it would be empty (the guard creates the new chat),
+		// and the same component handles the next chat, so nobody would refresh it
+		this.chats.reload()
 	}
 
 	protected async newChat() {
@@ -265,7 +269,7 @@ export class ChatPage {
 		)
 	}
 
-	/** Pokazuje odpowiedź, którą agent pisze w tle (np. po odświeżeniu strony w trakcie jego pracy). */
+	/** Shows the answer the agent is writing in the background (e.g. after a page refresh while it was working). */
 	private async attach(chatId: string) {
 		this.error.set(null)
 		this.streaming.set('')
@@ -275,7 +279,7 @@ export class ChatPage {
 		await this.consume(chatId, this.api.attach(chatId, abort.signal), abort)
 	}
 
-	/** Odbiera zdarzenia agenta (nowa wiadomość albo podpięcie po odświeżeniu). */
+	/** Receives the agent's events (a new message or attaching after a refresh). */
 	private async consume(
 		chatId: string,
 		events: AsyncGenerator<ChatStreamEvent>,
@@ -285,14 +289,14 @@ export class ChatPage {
 		let finished = false
 		try {
 			for await (const event of events) {
-				if (this.chatId() !== chatId) return // użytkownik przeszedł do innego czatu
+				if (this.chatId() !== chatId) return // the user moved on to another chat
 				if (event.type === 'delta') {
 					this.streaming.update((text) => text + event.text)
 				} else if (event.type === 'error') {
 					finished = true
 					this.error.set(event.message)
 					this.streaming.set('')
-					// serwer cofa nieudaną pierwszą wiadomość - odtwarzamy stan i oddajemy tekst do ponowienia
+					// the server rolls back a failed first message - we restore the state and hand the text back for a retry
 					if (sentContent && !this.messages().some((m) => m.id > 0))
 						this.draft.set(sentContent)
 					this.chat.reload()
@@ -304,7 +308,7 @@ export class ChatPage {
 					this.chats.reload()
 				}
 			}
-			// strumień skończył się bez wyniku (np. agent zdążył skończyć przed podpięciem) - bierzemy stan z serwera
+			// the stream ended without a result (e.g. the agent finished before we attached) - take the state from the server
 			if (!finished && this.chatId() === chatId) {
 				this.chat.reload()
 				this.chats.reload()

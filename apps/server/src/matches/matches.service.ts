@@ -155,7 +155,7 @@ export class MatchesService {
 		return this.list().find((m) => m.id === id)
 	}
 
-	/** Usuwa mecz (razem z wpisanym wynikiem), jeśli nie została przy nim żadna predykcja ani czat. */
+	/** Deletes a match (with its entered result) if no prediction or chat is left on it. */
 	removeIfOrphaned(matchId: number) {
 		this.db.run(
 			`DELETE FROM matches WHERE id = ?
@@ -174,8 +174,8 @@ export class MatchesService {
 	}
 
 	/**
-	 * Zapisuje werdykt agenta z rozmowy. Mecz jest identyfikowany kluczem (drużyny + data),
-	 * a predykcja jest jedna na sesję - kolejne odpowiedzi ją nadpisują.
+	 * Saves the agent's verdict from a conversation. The match is identified by a key (teams + date),
+	 * and there is one prediction per session - later answers overwrite it.
 	 */
 	recordResult(
 		sessionId: string,
@@ -224,7 +224,7 @@ export class MatchesService {
 				result.summary,
 			)
 
-			// agent doprecyzował mecz (np. doszła data) - sprzątamy osierocony rekord
+			// the agent specified the match (e.g. a date was added) - clean up the orphaned record
 			if (previous?.match_id && previous.match_id !== matchId) {
 				this.db.run(
 					`DELETE FROM matches WHERE id = ? AND actual_outcome IS NULL

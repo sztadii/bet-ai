@@ -1,7 +1,7 @@
 /**
- * Wspólny wygląd zaznaczalnych elementów list (sidebar czatów, wersje promptu):
- * białe kafelki z lekkim cieniem (widać, że to klikalne), bez ramek; najechanie to blady odcień
- * akcentu, a zaznaczenie mocniejszy (plakietki na tle `bg-muted` zostają czytelne).
+ * Shared look of selectable list items (chat sidebar, prompt versions):
+ * white tiles with a light shadow (clearly clickable), no borders; hover is a pale tint of the
+ * accent and selection a stronger one (badges on a `bg-muted` background stay legible).
  */
 export function selectableItem(selected: boolean): string {
 	const base =

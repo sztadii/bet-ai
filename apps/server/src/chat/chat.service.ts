@@ -46,9 +46,9 @@ export interface ChatSummaryDto {
 	id: string
 	title: string
 	createdAt: string
-	/** po wysłaniu pierwszej wiadomości wersja promptu i model są zablokowane */
+	/** once the first message is sent, the prompt version and model are locked */
 	locked: boolean
-	/** agent właśnie odpowiada (do odpowiedzi można się podpiąć przez GET /chats/:id/stream) */
+	/** the agent is answering right now (you can attach to the answer via GET /chats/:id/stream) */
 	running: boolean
 	promptVersion: { id: number; version: number; model: string }
 	prediction: PredictionDto | null
@@ -72,7 +72,7 @@ const toMessage = (m: MessageRow): MessageDto => ({
 
 @Injectable()
 export class ChatService implements OnModuleDestroy {
-	/** Sesje, w których właśnie trwa odpowiedź (jedno wywołanie claude na sesję naraz). */
+	/** Sessions with an answer in progress (one claude call per session at a time). */
 	private readonly runs = new Map<string, ChatRun>()
 
 	constructor(
@@ -102,7 +102,7 @@ export class ChatService implements OnModuleDestroy {
 		return this.summary(this.session(id), version)
 	}
 
-	/** Wersję promptu i model można zmieniać tylko dopóki w czacie nie ma żadnej wiadomości. */
+	/** The prompt version and model can only be changed while the chat has no messages. */
 	update(
 		id: string,
 		patch: { promptVersionId?: number; model?: string },
@@ -151,8 +151,8 @@ export class ChatService implements OnModuleDestroy {
 	}
 
 	/**
-	 * Usuwa czat razem z wiadomościami i predykcją (kaskadowo w bazie). Mecz znika
-	 * z ostatnią predykcją, więc nie zostają puste wiersze w Matches ani statystykach.
+	 * Deletes a chat together with its messages and prediction (cascaded in the database). The match
+	 * disappears with its last prediction, so no empty rows are left in Matches or the statistics.
 	 */
 	remove(id: string): void {
 		const session = this.session(id)
@@ -166,9 +166,9 @@ export class ChatService implements OnModuleDestroy {
 	}
 
 	/**
-	 * Zapisuje wiadomość użytkownika i uruchamia agenta W TLE. Odpowiedź nie jest związana z połączeniem
-	 * HTTP: zamknięcie karty czy odświeżenie strony jej nie przerywa, a do trwającego biegu można się
-	 * podpiąć ponownie (`activeRun`). Błędy walidacji lecą od razu, jeszcze przed uruchomieniem agenta.
+	 * Saves the user's message and runs the agent IN THE BACKGROUND. The answer is not tied to the HTTP
+	 * connection: closing the tab or refreshing the page does not interrupt it, and you can attach to a
+	 * run in progress again (`activeRun`). Validation errors are thrown right away, before the agent starts.
 	 */
 	start(id: string, content: string): ChatRun {
 		const text = content?.trim()
@@ -191,7 +191,7 @@ export class ChatService implements OnModuleDestroy {
 		return run
 	}
 
-	/** Trwająca odpowiedź agenta w tym czacie (albo `undefined`, gdy agent nie pracuje). */
+	/** The agent's answer in progress in this chat (or `undefined` when the agent is idle). */
 	activeRun(id: string): ChatRun | undefined {
 		this.session(id)
 		return this.runs.get(id)
@@ -227,8 +227,8 @@ export class ChatService implements OnModuleDestroy {
 					if (safe) run.emit({ type: 'delta', text: safe })
 				}
 			} catch (error) {
-				// pierwsza wiadomość się nie powiodła - czat wraca do stanu "pusty" (można znów zmienić agenta),
-				// a następnym razem użyjemy nowego id sesji Claude
+				// the first message failed - the chat goes back to "empty" (the agent can be changed again),
+				// and next time we use a new Claude session id
 				if (session.started === 0) {
 					this.db.run('DELETE FROM messages WHERE id = ?', userMessageId)
 					this.db.run(
@@ -254,7 +254,7 @@ export class ChatService implements OnModuleDestroy {
 				'SELECT * FROM messages WHERE id = ?',
 				messageId,
 			)!
-			// bieg znika z mapy PRZED zdarzeniem "done", żeby `running` w podsumowaniu było już false
+			// the run leaves the map BEFORE the "done" event, so `running` in the summary is already false
 			this.runs.delete(id)
 			run.emit({
 				type: 'done',

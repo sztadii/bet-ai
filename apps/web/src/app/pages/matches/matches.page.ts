@@ -27,7 +27,7 @@ export class MatchesPage {
 	)
 	protected readonly outcomes: Pick[] = ['1', 'X', '2']
 
-	/** Co znaczy typ 1/X/2 - dla czytelności zamiast gołej cyfry. */
+	/** What the 1/X/2 pick means - for readability instead of a bare digit. */
 	protected pickMeaning(pick: Pick | null): string {
 		return pick === '1'
 			? 'Home win'
@@ -38,13 +38,13 @@ export class MatchesPage {
 					: ''
 	}
 
-	/** Np. „1 · Real Madrid win" - podpowiedź na przyciskach wyniku i etykieta rozstrzygniętego meczu. */
+	/** E.g. "1 · Real Madrid win" - the hint on the result buttons and the label of a settled match. */
 	protected outcomeText(match: Match, outcome: Pick): string {
 		if (outcome === 'X') return 'X · Draw'
 		return `${outcome} · ${outcome === '1' ? match.home : match.away} win`
 	}
 
-	/** Kolor wskaźnika skuteczności: zielony od 60%, bursztynowy od 40%, poniżej czerwony. */
+	/** Colour of the accuracy indicator: green from 60%, amber from 40%, red below. */
 	protected gaugeColor(s: VersionStats): string {
 		const value = this.percent(s)
 		return value >= 60
@@ -54,12 +54,12 @@ export class MatchesPage {
 				: 'var(--destructive)'
 	}
 
-	/** Pierścień (conic-gradient) wypełniony proporcjonalnie do skuteczności. */
+	/** A ring (conic-gradient) filled in proportion to the accuracy. */
 	protected gaugeBackground(s: VersionStats): string {
 		return `conic-gradient(${this.gaugeColor(s)} ${this.percent(s)}%, var(--muted) 0)`
 	}
 
-	/** Najlepsza konfiguracja (jeśli jest ich kilka i któraś ma niezerową skuteczność). */
+	/** The best setup (if there are several and one has non-zero accuracy). */
 	protected isBest(s: VersionStats): boolean {
 		const list = this.stats.value() ?? []
 		if (list.length < 2) return false
@@ -78,7 +78,7 @@ export class MatchesPage {
 		return Math.round((s.correct / s.total) * 100)
 	}
 
-	/** Typ ma swój kolor (1 / X / 2), dopóki mecz nie jest rozliczony; potem zielony (trafiony) albo czerwony. */
+	/** The pick has its own colour (1 / X / 2) until the match is settled; then green (hit) or red (miss). */
 	protected pickClass(match: Match, p: Prediction): string {
 		const base =
 			'inline-grid size-8 place-items-center rounded-lg text-sm font-bold'

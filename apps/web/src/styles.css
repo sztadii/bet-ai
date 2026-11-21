@@ -27,7 +27,7 @@
 	--radius: 0.75rem;
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-	/* Jedna spokojna barwa akcentu (indygo); zieleń i czerwień tylko dla trafień. */
+	/* One calm accent colour (indigo); green and red only for hits and misses. */
 	--background: oklch(0.962 0.004 265);
 	--foreground: oklch(0.21 0.02 265);
 	--card: oklch(1 0 0);
@@ -73,7 +73,7 @@
 	h3 {
 		@apply tracking-tight;
 	}
-	/* Tailwind 4 zeruje kursor przycisków do domyślnego - przywracamy łapkę. */
+	/* Tailwind 4 resets the button cursor to the default - we restore the pointer. */
 	button:not(:disabled),
 	[role='button']:not(:disabled),
 	select:not(:disabled) {
@@ -81,7 +81,7 @@
 	}
 }
 
-/* Typografia odpowiedzi agenta (markdown -> HTML), bez wtyczki Tailwind Typography. */
+/* Typography of the agent's answers (markdown -> HTML), without the Tailwind Typography plugin. */
 @layer components {
 	.markdown {
 		font-size: 15px;
@@ -201,7 +201,7 @@
 	}
 }
 
-/* Wspólny język wizualny: "powierzchnie" (karty) o tym samym promieniu, ramce i cieniu. */
+/* Shared visual language: "surfaces" (cards) with the same radius, border and shadow. */
 @layer components {
 	.surface {
 		background: var(--card);

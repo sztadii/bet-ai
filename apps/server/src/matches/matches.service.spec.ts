@@ -35,7 +35,7 @@ const result = (over = {}) => ({
 })
 
 describe('MatchesService', () => {
-	it('zmiana zdania w jednej sesji nadpisuje predykcję (jeden rekord)', () => {
+	it('changing its mind within one session overwrites the prediction (a single record)', () => {
 		const { matches, agent, session } = setup()
 		const s = session()
 		matches.recordResult(s, agent.getActive().id, result())
@@ -51,7 +51,7 @@ describe('MatchesService', () => {
 		expect(list[0].predictions[0]).toMatchObject({ pick: 'X', confidence: 40 })
 	})
 
-	it('ten sam mecz z różnymi wersjami promptu daje jeden mecz i wiele predykcji', () => {
+	it('the same match with different prompt versions gives one match and many predictions', () => {
 		const { matches, agent, session } = setup()
 		const v1 = agent.getActive().id
 		matches.recordResult(session(), v1, result())
@@ -65,7 +65,7 @@ describe('MatchesService', () => {
 		])
 	})
 
-	it('doprecyzowanie meczu (doszła data) nie zostawia osieroconego rekordu', () => {
+	it('specifying the match (a date was added) leaves no orphaned record', () => {
 		const { matches, agent, session } = setup()
 		const s = session()
 		matches.recordResult(s, agent.getActive().id, result({ kickoffDate: null }))
@@ -73,7 +73,7 @@ describe('MatchesService', () => {
 		expect(matches.list()).toHaveLength(1)
 	})
 
-	it('liczy trafność per wersja promptu', () => {
+	it('computes accuracy per prompt version', () => {
 		const { matches, agent, session } = setup()
 		const v1 = agent.getActive().id
 		matches.recordResult(session(), v1, result())
@@ -93,7 +93,7 @@ describe('MatchesService', () => {
 })
 
 describe('AgentService', () => {
-	it('każdy zapis tworzy nową aktywną wersję', () => {
+	it('every save creates a new active version', () => {
 		const { agent } = setup()
 		const v2 = agent.create('Prompt 2')
 		expect(v2).toMatchObject({ version: 2, isActive: true })

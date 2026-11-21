@@ -38,7 +38,7 @@ function setup(
 }
 
 describe('ChatService', () => {
-	it('nowy czat domyślnie używa Opus 5.5 i aktywnej wersji promptu', () => {
+	it('a new chat uses Opus 5.5 and the active prompt version by default', () => {
 		const { chat, agent } = setup()
 		expect(chat.create()).toMatchObject({
 			locked: false,
@@ -46,7 +46,7 @@ describe('ChatService', () => {
 		})
 	})
 
-	it('przed pierwszą wiadomością można zmienić model i wersję promptu', () => {
+	it('before the first message the model and prompt version can be changed', () => {
 		const { chat, agent } = setup()
 		const v2 = agent.create('Drugi prompt')
 		const { id } = chat.create({ promptVersionId: 1 })
@@ -62,7 +62,7 @@ describe('ChatService', () => {
 		})
 	})
 
-	it('odrzuca nieznany model', () => {
+	it('rejects an unknown model', () => {
 		const { chat } = setup()
 		expect(() => chat.create({ model: 'gpt-4' })).toThrow(/Model must be/)
 		expect(() => chat.update(chat.create().id, { model: 'sonnet' })).toThrow(
@@ -70,7 +70,7 @@ describe('ChatService', () => {
 		)
 	})
 
-	it('po pierwszej wiadomości agent jest zablokowany, a Claude dostaje model z sesji', async () => {
+	it('after the first message the agent is locked, and Claude gets the model from the session', async () => {
 		const { chat, calls, send } = setup()
 		const { id } = chat.create({ model: 'claude-haiku-5-5' })
 
@@ -90,10 +90,10 @@ describe('ChatService', () => {
 		expect(calls[1]).toMatchObject({ resume: true, model: 'claude-haiku-5-5' })
 	})
 
-	it('nieudana pierwsza wiadomość zwalnia blokadę i zmienia id sesji Claude', async () => {
+	it('a failed first message releases the lock and changes the Claude session id', async () => {
 		const { chat, db, send } = setup(async function* () {
 			throw new Error('claude padł')
-			// biome-ignore lint/correctness/noUnreachable: yield robi z funkcji generator, a test ma rzucić przed pierwszym zdarzeniem
+			// biome-ignore lint/correctness/noUnreachable: yield makes this a generator, and the test must throw before the first event
 			yield { type: 'delta' as const, text: '' }
 		})
 		const { id } = chat.create()
@@ -114,11 +114,11 @@ describe('ChatService', () => {
 		expect(after?.claude_session_id).not.toBe(before?.claude_session_id)
 	})
 
-	describe('usuwanie czatu', () => {
+	describe('deleting a chat', () => {
 		const count = (db: ReturnType<typeof setup>['db'], table: string) =>
 			db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)?.n
 
-		it('kasuje wiadomości, predykcję i mecz, który został bez predykcji', async () => {
+		it('deletes the messages, the prediction and a match left without predictions', async () => {
 			const { chat, db, send } = setup()
 			const { id } = chat.create()
 			await send(id, 'A - B')
@@ -133,7 +133,7 @@ describe('ChatService', () => {
 			expect(() => chat.get(id)).toThrow(NotFoundException)
 		})
 
-		it('zostawia mecz (i jego wynik), dopóki inny czat ma do niego predykcję', async () => {
+		it('keeps the match (and its result) while another chat has a prediction for it', async () => {
 			const { chat, db, send } = setup()
 			const first = chat.create()
 			const second = chat.create()
@@ -152,14 +152,14 @@ describe('ChatService', () => {
 			expect(count(db, 'matches')).toBe(0)
 		})
 
-		it('usuwa też pusty czat bez meczu', () => {
+		it('also deletes an empty chat without a match', () => {
 			const { chat, db } = setup()
 			const { id } = chat.create()
 			chat.remove(id)
 			expect(count(db, 'chat_sessions')).toBe(0)
 		})
 
-		it('id czatu to UUID, a lista jest od najnowszego', () => {
+		it('chat ids are UUIDs and the list is newest first', () => {
 			const { chat } = setup()
 			const first = chat.create()
 			const second = chat.create()
@@ -168,18 +168,18 @@ describe('ChatService', () => {
 			expect(chat.list().map((c) => c.id)).toEqual([second.id, first.id])
 		})
 
-		it('numery nie rosną po usunięciu: nowy czat nie dostaje "dużego" id', () => {
+		it('numbers do not grow after deletion: a new chat does not get a "big" id', () => {
 			const { chat } = setup()
 			for (let i = 0; i < 5; i++) chat.remove(chat.create().id)
 			expect(chat.create().id).toMatch(/^[0-9a-f-]{36}$/)
 		})
 
-		it('zwraca 404 dla nieznanego czatu', () => {
+		it('returns 404 for an unknown chat', () => {
 			const { chat } = setup()
 			expect(() => chat.remove(randomUUID())).toThrow(NotFoundException)
 		})
 
-		it('nie usuwa czatu, w którym agent właśnie odpowiada', async () => {
+		it('does not delete a chat in which the agent is answering right now', async () => {
 			let release = () => {}
 			const gate = new Promise<void>((resolve) => {
 				release = resolve
@@ -199,10 +199,10 @@ describe('ChatService', () => {
 		})
 	})
 
-	describe('odpowiedź w tle (odświeżenie strony)', () => {
+	describe('background answer (page refresh)', () => {
 		const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-		/** Agent, który odpowiada w dwóch kawałkach; drugi czeka na `release()`. */
+		/** An agent that answers in two chunks; the second waits for `release()`. */
 		function slowAgent() {
 			let release = () => {}
 			const gate = new Promise<void>((resolve) => {
@@ -216,12 +216,12 @@ describe('ChatService', () => {
 			return { run, release }
 		}
 
-		it('agent kończy pracę i zapisuje odpowiedź, gdy nikt nie słucha', async () => {
+		it('the agent finishes and saves the answer when nobody is listening', async () => {
 			const { run, release } = slowAgent()
 			const { chat, db } = setup(run)
 			const { id } = chat.create()
 
-			chat.start(id, 'A - B') // bez subskrypcji: jak po zamknięciu karty
+			chat.start(id, 'A - B') // without a subscription: as after closing the tab
 			await tick()
 			expect(chat.get(id).running).toBe(true)
 
@@ -237,7 +237,7 @@ describe('ChatService', () => {
 			).toBe(1)
 		})
 
-		it('po odświeżeniu można się podpiąć: najpierw tekst do tej pory, potem reszta', async () => {
+		it('after a refresh you can attach: first the text so far, then the rest', async () => {
 			const { run, release } = slowAgent()
 			const { chat } = setup(run)
 			const { id } = chat.create()
@@ -262,7 +262,7 @@ describe('ChatService', () => {
 			})
 		})
 
-		it('odpięcie słuchacza nie przerywa agenta', async () => {
+		it('detaching a listener does not interrupt the agent', async () => {
 			const { run, release } = slowAgent()
 			const { chat } = setup(run)
 			const { id } = chat.create()
@@ -275,7 +275,7 @@ describe('ChatService', () => {
 				for await (const e of started.subscribe(closed.signal)) seen.push(e)
 			})()
 			await tick()
-			closed.abort() // jak zamknięte połączenie
+			closed.abort() // like a closed connection
 			await reader
 			expect(seen).toEqual([{ type: 'delta', text: 'Hello ' }])
 
@@ -284,7 +284,7 @@ describe('ChatService', () => {
 			await vi.waitFor(() => expect(chat.get(id).running).toBe(false))
 		})
 
-		it('activeRun zwraca undefined, gdy agent nie pracuje', async () => {
+		it('activeRun returns undefined when the agent is idle', async () => {
 			const { chat, send } = setup()
 			const { id } = chat.create()
 			expect(chat.activeRun(id)).toBeUndefined()

@@ -15,12 +15,12 @@ function setup() {
 }
 
 describe('AgentService', () => {
-	it('tworzy domyślną wersję 1 jako aktywną', () => {
+	it('creates the default version 1 as active', () => {
 		const { agent } = setup()
 		expect(agent.list()).toMatchObject([{ version: 1, isActive: true }])
 	})
 
-	it('nowa wersja dostaje kolejny numer i staje się aktywna', () => {
+	it('a new version gets the next number and becomes active', () => {
 		const { agent } = setup()
 		const v2 = agent.create('  Prompt dwa  ')
 		expect(v2).toMatchObject({
@@ -36,7 +36,7 @@ describe('AgentService', () => {
 		).toEqual([2])
 	})
 
-	it('update zmienia treść w miejscu i nie rusza numeru ani aktywności', () => {
+	it('update changes the content in place and does not touch the number or active state', () => {
 		const { agent } = setup()
 		const v1 = agent.getActive()
 		const v2 = agent.create('Prompt dwa')
@@ -56,7 +56,7 @@ describe('AgentService', () => {
 		expect(agent.list()).toHaveLength(2)
 	})
 
-	it('odrzuca pustą treść i nieistniejącą wersję', () => {
+	it('rejects empty content and a nonexistent version', () => {
 		const { agent } = setup()
 		const v1 = agent.getActive()
 		expect(() => agent.update(v1.id, '   ')).toThrow(BadRequestException)
@@ -65,7 +65,7 @@ describe('AgentService', () => {
 		expect(agent.get(v1.id).content).not.toBe('')
 	})
 
-	it('usuwa nieaktywną wersję bez rozmów, a jej numer trafia do kolejnej', () => {
+	it('deletes an inactive version without chats, and its number goes to the next one', () => {
 		const { agent } = setup()
 		const v1 = agent.getActive()
 		agent.create('Prompt dwa')
@@ -79,7 +79,7 @@ describe('AgentService', () => {
 		expect(agent.create('Znowu trzy').version).toBe(3)
 	})
 
-	it('nie usuwa aktywnej wersji', () => {
+	it('does not delete the active version', () => {
 		const { agent } = setup()
 		const v1 = agent.getActive()
 		expect(() => agent.remove(v1.id)).toThrow(/active version/)
@@ -89,10 +89,10 @@ describe('AgentService', () => {
 		expect(agent.list()).toHaveLength(2)
 	})
 
-	it('nie usuwa wersji używanej przez rozmowę', () => {
+	it('does not delete a version used by a chat', () => {
 		const { agent, db } = setup()
 		const v1 = agent.getActive()
-		agent.create('Prompt dwa') // v1 przestaje być aktywna
+		agent.create('Prompt dwa') // v1 stops being active
 		db.run(
 			'INSERT INTO chat_sessions (id, claude_session_id, prompt_version_id) VALUES (?, ?, ?)',
 			'11111111-1111-4111-8111-111111111111',

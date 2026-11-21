@@ -1,15 +1,15 @@
 import type { ChatStreamEvent } from './chat.service.js'
 
 /**
- * Odpowiedź agenta liczona w tle, niezależnie od połączenia HTTP. Można się do niej podpinać
- * wielokrotnie (np. po odświeżeniu strony): nowy słuchacz dostaje najpierw tekst, który już
- * powstał, a potem zdarzenia na żywo aż do "done" / "error".
+ * The agent's answer computed in the background, independent of the HTTP connection. You can attach to it
+ * many times (e.g. after a page refresh): a new listener first gets the text produced so far, and then
+ * live events until "done" / "error".
  */
 export class ChatRun {
-	/** Przerywa agenta (np. przy zamykaniu serwera); samo zamknięcie połączenia go NIE przerywa. */
+	/** Aborts the agent (e.g. when the server shuts down); merely closing the connection does NOT abort it. */
 	readonly abort = new AbortController()
 
-	/** Dotychczas wysłany (przefiltrowany) tekst odpowiedzi. */
+	/** The (filtered) answer text sent so far. */
 	private text = ''
 	private last: ChatStreamEvent | null = null
 	private readonly listeners = new Set<(event: ChatStreamEvent) => void>()

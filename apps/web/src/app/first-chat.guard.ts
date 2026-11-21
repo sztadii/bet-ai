@@ -3,9 +3,9 @@ import { type CanActivateFn, Router } from '@angular/router'
 import { ApiService } from './api.service'
 
 /**
- * `/chat` zawsze kieruje do pierwszego (najnowszego) czatu z listy; gdy nie ma żadnego,
- * zakłada pierwszy. Dzięki temu strona czatu nigdy nie jest "pusta" i nie potrzebuje
- * osobnego widoku "wybierz czat".
+ * `/chat` always redirects to the first (newest) chat in the list; when there is none, it
+ * creates one. This way the chat page is never "empty" and needs no separate
+ * "pick a chat" view.
  */
 export const firstChatGuard: CanActivateFn = async () => {
 	const api = inject(ApiService)
