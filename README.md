@@ -6,12 +6,12 @@ Bez logowania, bez chmury: Angular (`apps/web`) + NestJS (`apps/server`) + SQLit
 ## Uruchomienie
 
 ```bash
-npm install
-npm run dev        # API: http://127.0.0.1:3000/api, UI: http://localhost:4200
-npm test           # testy serwera (Vitest)
+pnpm install
+pnpm dev    # API: http://127.0.0.1:3000/api, UI: http://localhost:4200
+pnpm test   # testy serwera (Vitest)
 ```
 
-Wymagania: Node 24+ (używamy wbudowanego `node:sqlite`) i zalogowane `claude` w PATH.
+Wymagania: Node 24+ (używamy wbudowanego `node:sqlite`), pnpm 10 i zalogowane `claude` w PATH.
 
 ## Strony
 
