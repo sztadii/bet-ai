@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common'
+import { DatePipe, NgTemplateOutlet } from '@angular/common'
 import { HttpErrorResponse, httpResource } from '@angular/common/http'
 import {
 	ChangeDetectionStrategy,
@@ -20,6 +20,7 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
 import { ConfirmationService } from '../../confirmation/confirmation.service'
+import { MarkdownPipe } from '../../markdown.pipe'
 import type {
 	Chat,
 	ChatStreamEvent,
@@ -35,6 +36,8 @@ import { selectableItem } from '../../selectable-item'
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		RouterLink,
+		DatePipe,
+		MarkdownPipe,
 		NgTemplateOutlet,
 		HlmButtonImports,
 		HlmTextareaImports,
@@ -47,8 +50,13 @@ export class ChatPage {
 	private readonly router = inject(Router)
 	private readonly confirmation = inject(ConfirmationService)
 
+	/** Pigułki prompt/model w nagłówku: białe kafelki z ikoną i etykietą, wysokość jak przycisk kosza. */
+	protected readonly pillClass =
+		'relative inline-flex h-10 items-center gap-2.5 rounded-xl border bg-card px-3.5 text-sm font-medium shadow-xs'
+	protected readonly pillInteractiveClass =
+		'cursor-pointer transition-colors hover:border-primary/50 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50'
 	protected readonly selectClass =
-		'h-8 cursor-pointer rounded-md border border-input bg-card px-2 text-sm text-foreground outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+		'cursor-pointer appearance-none bg-transparent pr-5 font-semibold text-foreground outline-none'
 
 	/** parametr :id z URL (withComponentInputBinding) */
 	readonly id = input<string>()
@@ -83,6 +91,8 @@ export class ChatPage {
 	protected readonly deleting = signal(false)
 
 	private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller')
+	private readonly composer =
+		viewChild<ElementRef<HTMLTextAreaElement>>('composer')
 	private abort: AbortController | null = null
 
 	constructor() {
@@ -128,9 +138,39 @@ export class ChatPage {
 		})
 	}
 
+	/** Przykłady w pustym czacie: kliknięcie wpisuje je do pola, a Enter wysyła. */
+	protected readonly suggestions = [
+		'Arsenal vs Chelsea',
+		'Real Madrid vs Barcelona, La Liga',
+		'Legia Warsaw vs Lech Poznań, Ekstraklasa',
+	]
+
+	/** Czat, w którym agent właśnie pracuje (z serwera albo z tej karty). */
+	protected isRunning(chat: ChatSummary): boolean {
+		return chat.running || (this.sending() && chat.id === this.chatId())
+	}
+
+	/** Tekst odpowiedzi skopiowany przed chwilą (do krótkiego "Copied"). */
+	protected readonly copied = signal<string | null>(null)
+
 	protected readonly predictionLabel = predictionLabel
 	protected readonly predictionParts = predictionParts
 	protected readonly selectableItem = selectableItem
+
+	protected useSuggestion(text: string) {
+		this.draft.set(text)
+		this.composer()?.nativeElement.focus()
+	}
+
+	protected async copy(text: string) {
+		try {
+			await navigator.clipboard.writeText(text)
+			this.copied.set(text)
+			setTimeout(() => this.copied() === text && this.copied.set(null), 1500)
+		} catch {
+			// schowek niedostępny (np. brak uprawnień) - nic nie robimy
+		}
+	}
 
 	protected async changeAgent(patch: {
 		promptVersionId?: number

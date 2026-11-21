@@ -11,14 +11,16 @@ import {
 } from '@angular/core'
 import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
+import { diffLines } from '../../line-diff'
 import type { PromptVersion } from '../../models'
 import { selectableItem } from '../../selectable-item'
 
 @Component({
 	selector: 'app-agent-page',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [DatePipe, HlmButtonImports, HlmTextareaImports],
+	imports: [DatePipe, HlmButtonImports, HlmTextareaImports, HlmTooltipImports],
 	templateUrl: './agent.page.html',
 })
 export class AgentPage {
@@ -28,6 +30,13 @@ export class AgentPage {
 	protected readonly versions = httpResource<PromptVersion[]>(
 		() => '/api/agent/versions',
 	)
+
+	protected readonly tabs = [
+		{ id: 'edit', label: 'Edit' },
+		{ id: 'preview', label: 'Preview' },
+		{ id: 'changes', label: 'Changes' },
+	] as const
+	protected readonly tab = signal<'edit' | 'preview' | 'changes'>('edit')
 
 	protected readonly baseId = signal<number | null>(null)
 	protected readonly draft = signal('')
@@ -52,6 +61,26 @@ export class AgentPage {
 		const base = this.base()
 		return !!base && this.draft() !== base.content
 	})
+
+	protected readonly stats = computed(() => {
+		const text = this.draft()
+		const trimmed = text.trim()
+		return {
+			lines: text.split('\n').length,
+			words: trimmed ? trimmed.split(/\s+/).length : 0,
+			chars: text.length,
+		}
+	})
+
+	/** Różnica między wczytaną wersją a tym, co jest w edytorze (linia po linii). */
+	protected readonly diff = computed(() => {
+		const base = this.base()
+		return base ? diffLines(base.content, this.draft()) : []
+	})
+	protected readonly diffStats = computed(() => ({
+		added: this.diff().filter((l) => l.type === 'add').length,
+		removed: this.diff().filter((l) => l.type === 'del').length,
+	}))
 
 	constructor() {
 		// po pierwszym załadowaniu wczytaj aktywną wersję do edytora

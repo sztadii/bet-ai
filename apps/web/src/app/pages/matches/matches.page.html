@@ -1,25 +1,48 @@
 <div class="h-full overflow-y-auto">
 	<div class="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-8">
+		<header class="flex items-center gap-4">
+			<span class="bg-brand grid size-12 place-items-center rounded-2xl shadow-lg shadow-primary/30">
+				<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+					<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+					<path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+					<path d="M4 22h16" />
+					<path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+					<path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+					<path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+				</svg>
+			</span>
+			<div>
+				<h1 class="text-2xl font-semibold">Matches</h1>
+				<p class="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
+					<span>{{ matches.value()?.length ?? 0 }} matches</span>
+					<span aria-hidden="true">·</span>
+					<span>{{ predictionCount() }} predictions</span>
+				</p>
+			</div>
+		</header>
+
 		@if (stats.value()?.length) {
 			<section class="flex flex-col gap-3">
-				<div class="flex items-baseline gap-2">
-					<h2 class="text-sm font-semibold">Prediction accuracy</h2>
-					<span class="text-xs text-muted-foreground">matches with a recorded result</span>
-				</div>
-				<div class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
+				<h2 class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Accuracy by setup</h2>
+				<div class="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-4">
 					@for (s of stats.value(); track s.promptVersionId + s.model) {
-						<div class="rounded-xl border bg-card p-4 shadow-xs">
-							<div class="text-xs text-muted-foreground">
-								v{{ s.version }} · {{ api.modelLabel(s.model) }}
+						<div class="surface flex items-center gap-4 p-4">
+							<div class="grid size-16 shrink-0 place-items-center rounded-full" [style.background]="gaugeBackground(s)">
+								<div class="grid size-[3.4rem] place-items-center rounded-full bg-card text-[13px] font-bold tabular-nums">
+									{{ percent(s) }}%
+								</div>
 							</div>
-							<div class="mt-1 flex items-baseline gap-2">
-								<span class="text-2xl font-semibold tabular-nums">{{ percent(s) }}%</span>
-								<span class="text-xs text-muted-foreground tabular-nums">
-									{{ s.correct }}/{{ s.total }}
-								</span>
-							</div>
-							<div class="mt-3 h-1 overflow-hidden rounded-full bg-muted">
-								<div class="h-full rounded-full bg-success" [style.width.%]="percent(s)"></div>
+							<div class="min-w-0">
+								<div class="flex items-center gap-2">
+									<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-bold">v{{ s.version }}</span>
+									<span class="truncate text-sm font-semibold">{{ api.modelLabel(s.model) }}</span>
+								</div>
+								<div class="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
+									{{ s.correct }} of {{ s.total }} correct
+									@if (isBest(s)) {
+										<span class="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-700">Best</span>
+									}
+								</div>
 							</div>
 						</div>
 					}
@@ -29,30 +52,52 @@
 
 		<section class="flex flex-col gap-4">
 			@for (m of matches.value() ?? []; track m.id) {
-				<article hlmCard class="shrink-0 gap-0 py-0">
-					<div class="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+				<article class="surface shrink-0 overflow-hidden">
+					<div class="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
+						<span class="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+							<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<circle cx="12" cy="12" r="10" />
+								<path d="m12 7 4 3-1.5 5h-5L8 10z" />
+								<path d="M12 7V2M16 10l5-1.5M14.5 15l3 4M9.5 15l-3 4M8 10 3 8.5" />
+							</svg>
+						</span>
 						<div class="min-w-0">
-							<h2 class="truncate text-[15px] font-semibold">{{ m.home }} – {{ m.away }}</h2>
-							<p class="mt-0.5 text-xs text-muted-foreground">
-								{{ m.kickoffDate ? (m.kickoffDate | date: 'd MMM y') : 'no date' }}
+							<h2 class="flex flex-wrap items-baseline gap-x-2.5 text-lg font-semibold">
+								<span>{{ m.home }}</span>
+								<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">vs</span>
+								<span>{{ m.away }}</span>
+							</h2>
+							<p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+								<span>{{ m.kickoffDate ? (m.kickoffDate | date: 'd MMM y') : 'no date' }}</span>
 								@if (m.competition) {
-									· {{ m.competition }}
+									<span aria-hidden="true">·</span>
+									<span>{{ m.competition }}</span>
+								}
+								@if (m.actualOutcome) {
+									<span class="rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">
+										Final: {{ outcomeText(m, m.actualOutcome) }}
+									</span>
+								} @else {
+									<span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+										Awaiting result
+									</span>
 								}
 							</p>
 						</div>
-						<div class="ml-auto flex items-center gap-2" role="group" aria-label="Actual result">
-							<span class="text-xs text-muted-foreground">Result</span>
-							<div class="inline-flex rounded-lg bg-muted p-0.5">
+						<div class="ml-auto flex items-center gap-3" role="group" aria-label="Actual result">
+							<span class="text-sm text-muted-foreground">Actual result</span>
+							<div class="flex items-center gap-2">
 								@for (o of outcomes; track o) {
 									<button
 										type="button"
-										class="min-w-9 rounded-md px-3 py-1 text-sm font-medium transition-colors"
+										class="min-w-11 rounded-xl border px-3.5 py-2 text-sm font-semibold shadow-xs transition-colors"
 										[class]="
 											m.actualOutcome === o
-												? 'bg-primary text-primary-foreground shadow-xs'
-												: 'text-muted-foreground hover:bg-card hover:text-foreground'
+												? 'border-primary bg-primary text-primary-foreground'
+												: 'bg-card text-foreground hover:border-primary/50 hover:bg-primary/5'
 										"
 										[attr.aria-pressed]="m.actualOutcome === o"
+										[attr.title]="outcomeText(m, o)"
 										(click)="setOutcome(m, o)"
 									>
 										{{ o }}
@@ -64,9 +109,9 @@
 
 					<div class="border-t">
 						<div
-							class="grid grid-cols-[9rem_4.5rem_4rem_8rem_minmax(0,1fr)_1rem] items-center gap-4 px-5 py-2 text-xs font-medium text-muted-foreground"
+							class="grid grid-cols-[8.5rem_10rem_4.5rem_8rem_minmax(0,1fr)_2rem] items-center gap-4 bg-muted/40 px-5 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
 						>
-							<span>Prompt</span>
+							<span>Setup</span>
 							<span>Pick</span>
 							<span>Score</span>
 							<span>Confidence</span>
@@ -78,18 +123,20 @@
 								<li>
 									<a
 										[routerLink]="['/chat', p.sessionId]"
-										class="group grid grid-cols-[9rem_4.5rem_4rem_8rem_minmax(0,1fr)_1rem] items-center gap-4 px-5 py-3 text-sm transition-colors hover:bg-muted/50"
+										class="group grid grid-cols-[8.5rem_10rem_4.5rem_8rem_minmax(0,1fr)_2rem] items-center gap-4 px-5 py-3.5 text-sm transition-colors hover:bg-primary/5"
 									>
-										<span>
-											v{{ p.promptVersion.version }} · {{ api.modelLabel(p.promptVersion.model) }}
+										<span class="flex items-center gap-2">
+											<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-bold">v{{ p.promptVersion.version }}</span>
+											<span class="truncate font-medium">{{ api.modelLabel(p.promptVersion.model) }}</span>
 										</span>
-										<span class="flex items-center gap-1.5">
+										<span class="flex items-center gap-2">
 											<span [class]="pickClass(m, p)" [attr.title]="pickTitle(m, p)">
 												{{ p.pick ?? '?' }}
 											</span>
+											<span class="text-sm text-muted-foreground">{{ pickMeaning(p.pick) }}</span>
 											@if (m.actualOutcome) {
 												<span
-													class="text-xs font-semibold"
+													class="text-sm font-bold"
 													[class]="p.pick === m.actualOutcome ? 'text-success' : 'text-destructive'"
 													aria-hidden="true"
 												>
@@ -97,38 +144,28 @@
 												</span>
 											}
 										</span>
-										<span class="font-medium tabular-nums">{{ p.score ?? '–' }}</span>
+										<span class="text-base font-semibold tabular-nums">{{ p.score ?? '–' }}</span>
 										@if (p.confidence !== null) {
 											<span class="flex items-center gap-2">
-												<span class="w-9 tabular-nums">{{ p.confidence }}%</span>
-												<span class="h-1 w-12 overflow-hidden rounded-full bg-muted">
-													<span
-														class="block h-full rounded-full bg-primary/70"
-														[style.width.%]="p.confidence"
-													></span>
+												<span class="w-9 font-medium tabular-nums">{{ p.confidence }}%</span>
+												<span class="h-1.5 w-12 overflow-hidden rounded-full bg-muted">
+													<span class="block h-full rounded-full bg-primary" [style.width.%]="p.confidence"></span>
 												</span>
 											</span>
 										} @else {
 											<span class="text-muted-foreground">–</span>
 										}
-										<span
-											class="line-clamp-2 text-xs leading-relaxed text-muted-foreground"
-											[attr.title]="p.summary"
-										>
+										<span class="line-clamp-2 text-[13px] leading-relaxed text-muted-foreground" [attr.title]="p.summary">
 											{{ p.summary }}
 										</span>
-										<svg
-											viewBox="0 0 24 24"
-											class="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											aria-hidden="true"
+										<span
+											class="grid size-8 place-items-center rounded-full border bg-card text-muted-foreground shadow-xs transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground"
+											title="Open chat"
 										>
-											<path d="m9 18 6-6-6-6" />
-										</svg>
+											<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+												<path d="m9 18 6-6-6-6" />
+											</svg>
+										</span>
 									</a>
 								</li>
 							}
@@ -136,13 +173,17 @@
 					</div>
 				</article>
 			} @empty {
-				<div class="grid place-items-center py-24 text-center">
-					<div>
-						<p class="font-medium">No matches yet</p>
-						<p class="mt-1 max-w-sm text-sm text-muted-foreground">
-							Chat with the agent in the Chat tab and the results will show up here.
-						</p>
-					</div>
+				<div class="grid place-items-center gap-3 py-24 text-center">
+					<span class="bg-brand grid size-14 place-items-center rounded-2xl shadow-lg shadow-primary/30">
+						<svg viewBox="0 0 24 24" class="size-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+							<path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+							<path d="M4 22h16" />
+							<path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+						</svg>
+					</span>
+					<p class="text-lg font-semibold">No matches yet</p>
+					<a routerLink="/chat" class="text-sm font-medium text-primary hover:underline">Analyze a match →</a>
 				</div>
 			}
 		</section>

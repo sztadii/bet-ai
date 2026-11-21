@@ -1,10 +1,10 @@
-<div class="flex h-screen flex-col bg-background text-foreground">
-	<header class="flex h-14 shrink-0 items-center gap-8 border-b bg-card px-6">
-		<a routerLink="/" class="flex items-center gap-2.5">
-			<span class="grid size-7 place-items-center rounded-lg bg-primary text-primary-foreground">
+<div class="flex h-screen flex-col text-foreground">
+	<header class="relative z-10 flex h-16 shrink-0 items-center gap-8 border-b bg-card/80 px-6 shadow-xs backdrop-blur-md">
+		<a routerLink="/" class="flex items-center gap-3">
+			<span class="bg-brand grid size-9 place-items-center rounded-xl shadow-md shadow-primary/30">
 				<svg
 					viewBox="0 0 24 24"
-					class="size-4"
+					class="size-5"
 					fill="none"
 					stroke="currentColor"
 					stroke-width="2.5"
@@ -16,15 +16,46 @@
 					<path d="M14 7h7v7" />
 				</svg>
 			</span>
-			<span class="text-[15px] font-semibold tracking-tight">Bet AI</span>
+			<span class="text-base font-semibold tracking-tight">Bet AI</span>
 		</a>
-		<nav class="flex h-full items-stretch gap-1">
+		<nav class="flex items-center gap-1.5">
 			@for (link of links; track link.path) {
 				<a
 					[routerLink]="link.path"
-					routerLinkActive="text-foreground! after:opacity-100!"
-					class="relative flex items-center px-3 text-sm font-medium text-muted-foreground transition-colors after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-primary after:opacity-0 after:transition-opacity hover:text-foreground"
+					routerLinkActive="bg-primary/10! text-primary! ring-1 ring-primary/20"
+					class="flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 				>
+					<svg
+						viewBox="0 0 24 24"
+						class="size-4"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						@switch (link.icon) {
+							@case ('chat') {
+								<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+							}
+							@case ('trophy') {
+								<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+								<path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+								<path d="M4 22h16" />
+								<path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+								<path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+								<path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+							}
+							@default {
+								<path
+									d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"
+								/>
+								<path d="M20 3v4" />
+								<path d="M22 5h-4" />
+							}
+						}
+					</svg>
 					{{ link.label }}
 				</a>
 			}

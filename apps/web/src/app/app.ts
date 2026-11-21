@@ -8,8 +8,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router'
 })
 export class App {
 	protected readonly links = [
-		{ path: '/chat', label: 'Chat' },
-		{ path: '/matches', label: 'Matches' },
-		{ path: '/agent', label: 'Agent' },
+		{ path: '/chat', label: 'Chat', icon: 'chat' },
+		{ path: '/matches', label: 'Matches', icon: 'trophy' },
+		{ path: '/agent', label: 'Agent', icon: 'sparkles' },
 	]
 }
