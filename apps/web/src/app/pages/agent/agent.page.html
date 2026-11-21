@@ -254,7 +254,7 @@
 					}
 					@if (base(); as b) {
 						@if (canDelete()) {
-							<button hlmBtn variant="destructive" class="ml-auto" [disabled]="saving()" (click)="remove()">
+							<button hlmBtn variant="destructive" class="ml-auto shadow-sm" [disabled]="saving()" (click)="remove()">
 								Delete v{{ b.version }}
 							</button>
 						} @else {
