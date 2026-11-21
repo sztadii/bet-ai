@@ -2,10 +2,14 @@
 	<!-- wersje promptu -->
 	<aside class="flex min-h-0 flex-col border-r bg-card/50">
 		<div class="flex h-14 shrink-0 items-center justify-between border-b px-5">
-			<h2 class="text-base font-semibold">Versions</h2>
-			<span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">
-				{{ versions.value()?.length ?? 0 }}
-			</span>
+			<h2 class="flex items-center gap-2 text-base font-semibold">
+				Versions
+				<span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">{{ versions.value()?.length ?? 0 }}</span>
+			</h2>
+			<button hlmBtn size="sm" class="shadow-sm" (click)="startNew()">
+				<span class="text-base leading-none">+</span>
+				New
+			</button>
 		</div>
 
 		<ul class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-4">
@@ -23,7 +27,7 @@
 					>
 						<span
 							class="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold tabular-nums"
-							[class]="v.isActive ? 'bg-brand shadow-md shadow-primary/25' : 'bg-muted text-muted-foreground'"
+							[class]="v.isActive ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25' : 'bg-muted text-muted-foreground'"
 						>
 							v{{ v.version }}
 						</span>
@@ -31,6 +35,9 @@
 							<span class="flex items-center gap-2">
 								<span class="text-xs text-muted-foreground tabular-nums">
 									{{ v.createdAt | date: 'MMM d, HH:mm' }}
+									@if (v.chatCount) {
+										· {{ v.chatCount }} {{ v.chatCount === 1 ? 'chat' : 'chats' }}
+									}
 								</span>
 								@if (v.isActive) {
 									<span class="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-success">
@@ -63,10 +70,10 @@
 		<div class="flex h-14 shrink-0 items-center gap-4 border-b bg-card/80 px-6 backdrop-blur-md">
 			<h1 class="text-base font-semibold">Agent prompt</h1>
 			<span
-				hlmTooltip="Every save creates a new, immutable version"
+				hlmTooltip="Update a version in place, or save the text as a new one"
 				position="bottom"
 				tabindex="0"
-				aria-label="Every save creates a new, immutable version"
+				aria-label="Update a version in place, or save the text as a new one"
 				class="inline-flex cursor-help rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
 			>
 				<svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -123,13 +130,16 @@
 								<span class="font-semibold text-foreground">System prompt</span>
 								@if (base(); as b) {
 									<span>based on v{{ b.version }}</span>
-								}
+									} @else if (creating()) {
+										<span>new version v{{ nextVersion() }}</span>
+									}
 								<span class="ml-auto tabular-nums">
 									{{ stats().lines }} lines · {{ stats().words }} words · {{ stats().chars }} chars
 								</span>
 							</div>
 							<textarea
 								hlmTextarea
+								placeholder="Write the system prompt for this version…"
 								class="min-h-[30rem] w-full rounded-none border-0 bg-transparent px-5 py-4 font-mono text-[13px] leading-relaxed shadow-none focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
 								[value]="draft()"
 								(input)="draft.set($any($event.target).value)"
@@ -166,7 +176,9 @@
 								<span class="font-semibold text-foreground">Changes</span>
 								@if (base(); as b) {
 									<span>compared with v{{ b.version }}</span>
-								}
+									} @else {
+										<span>compared with an empty prompt</span>
+									}
 								@if (dirty()) {
 									<span class="ml-auto font-semibold tabular-nums">
 										<span class="text-success">+{{ diffStats().added }}</span>
@@ -215,21 +227,47 @@
 
 		<div class="border-t bg-card/80 py-3 backdrop-blur-md">
 			<div class="mx-auto flex max-w-3xl flex-wrap items-center gap-3 px-6">
-				<button
-					hlmBtn
-					class="shadow-sm"
-					(click)="save()"
-					[disabled]="!canSave() || saving()"
-				>
-					{{ saving() ? 'Saving…' : 'Save as v' + nextVersion() }}
-				</button>
-				@if (dirty()) {
-					<button hlmBtn variant="outline" [disabled]="saving()" (click)="cancel()">Discard changes</button>
-				}
-				@if (error(); as e) {
-					<span class="text-sm text-destructive">{{ e }}</span>
-				}
-			</div>
+					@if (base(); as b) {
+						<button hlmBtn class="shadow-sm" [disabled]="!canUpdate() || saving()" (click)="update()">
+							{{ saving() ? 'Saving…' : 'Update v' + b.version }}
+						</button>
+						<button
+							hlmBtn
+							variant="outline"
+							class="bg-card shadow-xs"
+							title="Creates a new version from the text in the editor"
+							[disabled]="!canCreate() || saving()"
+							(click)="create()"
+						>
+							Save as v{{ nextVersion() }}
+						</button>
+					} @else {
+						<button hlmBtn class="shadow-sm" [disabled]="!canCreate() || saving()" (click)="create()">
+							{{ saving() ? 'Saving…' : 'Create v' + nextVersion() }}
+						</button>
+					}
+					@if (dirty()) {
+						<button hlmBtn variant="outline" [disabled]="saving()" (click)="cancel()">Discard changes</button>
+					}
+					@if (error(); as e) {
+						<span class="text-sm text-destructive">{{ e }}</span>
+					}
+					@if (base(); as b) {
+						@if (canDelete()) {
+							<button hlmBtn variant="destructive" class="ml-auto" [disabled]="saving()" (click)="remove()">
+								Delete v{{ b.version }}
+							</button>
+						} @else {
+							<span class="ml-auto text-sm text-muted-foreground">
+								@if (b.isActive) {
+									The active version can't be deleted
+								} @else {
+									Used by {{ b.chatCount }} {{ b.chatCount === 1 ? 'chat' : 'chats' }}, so it can't be deleted
+								}
+							</span>
+						}
+					}
+				</div>
 		</div>
 	</section>
 </div>

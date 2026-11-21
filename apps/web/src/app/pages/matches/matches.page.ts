@@ -7,6 +7,7 @@ import {
 	inject,
 } from '@angular/core'
 import { RouterLink } from '@angular/router'
+import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmCardImports } from '@spartan-ng/helm/card'
 import { ApiService } from '../../api.service'
 import type { Match, Pick, Prediction, VersionStats } from '../../models'
@@ -14,7 +15,7 @@ import type { Match, Pick, Prediction, VersionStats } from '../../models'
 @Component({
 	selector: 'app-matches-page',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [DatePipe, RouterLink, HlmCardImports],
+	imports: [DatePipe, RouterLink, HlmButtonImports, HlmCardImports],
 	templateUrl: './matches.page.html',
 })
 export class MatchesPage {

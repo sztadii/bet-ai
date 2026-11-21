@@ -5,9 +5,6 @@ import {
 	HlmAlertDialogCancel,
 	HlmAlertDialogContent,
 	HlmAlertDialogDescription,
-	HlmAlertDialogFooter,
-	HlmAlertDialogHeader,
-	HlmAlertDialogMedia,
 	HlmAlertDialogTitle,
 } from '@spartan-ng/helm/alert-dialog'
 
@@ -32,11 +29,8 @@ export interface ConfirmationOptions {
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		HlmAlertDialogContent,
-		HlmAlertDialogHeader,
-		HlmAlertDialogMedia,
 		HlmAlertDialogTitle,
 		HlmAlertDialogDescription,
-		HlmAlertDialogFooter,
 		HlmAlertDialogCancel,
 		HlmAlertDialogAction,
 	],
@@ -48,9 +42,9 @@ export class ConfirmationDialog {
 	protected readonly options = injectBrnDialogContext<ConfirmationOptions>()
 	protected readonly icon: ConfirmationIcon =
 		this.options.icon ?? (this.options.destructive ? 'warning' : 'question')
-	protected readonly haloClass = this.options.destructive
-		? 'bg-destructive/10 text-destructive ring-destructive/5'
-		: 'bg-primary/10 text-primary ring-primary/5'
+	protected readonly tileClass = this.options.destructive
+		? 'bg-destructive/10 text-destructive'
+		: 'bg-primary/10 text-primary'
 
 	protected confirm() {
 		this.dialogRef.close(true)

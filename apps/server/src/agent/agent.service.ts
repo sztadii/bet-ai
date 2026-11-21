@@ -1,5 +1,6 @@
 import {
 	BadRequestException,
+	ConflictException,
 	Injectable,
 	NotFoundException,
 	OnModuleInit,
@@ -23,6 +24,7 @@ interface VersionRow {
 	content: string
 	is_active: number
 	created_at: string
+	chat_count: number
 }
 
 export interface PromptVersion {
@@ -31,6 +33,8 @@ export interface PromptVersion {
 	content: string
 	isActive: boolean
 	createdAt: string
+	/** Ile rozmów używa tej wersji (z nią nie da się jej usunąć). */
+	chatCount: number
 }
 
 function toVersion(row: VersionRow): PromptVersion {
@@ -40,8 +44,13 @@ function toVersion(row: VersionRow): PromptVersion {
 		content: row.content,
 		isActive: row.is_active === 1,
 		createdAt: toIso(row.created_at),
+		chatCount: row.chat_count,
 	}
 }
+
+const SELECT_VERSION = `SELECT v.*,
+  (SELECT COUNT(*) FROM chat_sessions s WHERE s.prompt_version_id = v.id) AS chat_count
+  FROM prompt_versions v`
 
 @Injectable()
 export class AgentService implements OnModuleInit {
@@ -55,31 +64,27 @@ export class AgentService implements OnModuleInit {
 
 	list(): PromptVersion[] {
 		return this.db
-			.all<VersionRow>('SELECT * FROM prompt_versions ORDER BY version DESC')
+			.all<VersionRow>(`${SELECT_VERSION} ORDER BY v.version DESC`)
 			.map(toVersion)
 	}
 
 	get(id: number): PromptVersion {
-		const row = this.db.get<VersionRow>(
-			'SELECT * FROM prompt_versions WHERE id = ?',
-			id,
-		)
+		const row = this.db.get<VersionRow>(`${SELECT_VERSION} WHERE v.id = ?`, id)
 		if (!row) throw new NotFoundException(`Prompt version ${id} not found`)
 		return toVersion(row)
 	}
 
 	getActive(): PromptVersion {
 		const row = this.db.get<VersionRow>(
-			'SELECT * FROM prompt_versions WHERE is_active = 1',
+			`${SELECT_VERSION} WHERE v.is_active = 1`,
 		)
 		if (!row) throw new NotFoundException('No active prompt version')
 		return toVersion(row)
 	}
 
-	/** Każdy zapis to nowa, niezmienna wersja - od razu aktywna. */
+	/** Nowa wersja (kolejny numer) - od razu aktywna. Treść może pochodzić z innej wersji albo od zera. */
 	create(content: string): PromptVersion {
-		const trimmed = content?.trim()
-		if (!trimmed) throw new BadRequestException('Prompt cannot be empty')
+		const trimmed = this.clean(content)
 
 		const id = this.db.transaction(() => {
 			const next = this.db.get<{ next: number }>(
@@ -93,6 +98,38 @@ export class AgentService implements OnModuleInit {
 			).lastInsertRowid
 		})
 		return this.get(id)
+	}
+
+	/** Zmienia treść istniejącej wersji w miejscu: numer i aktywność zostają, czaty na niej używają nowej treści. */
+	update(id: number, content: string): PromptVersion {
+		const trimmed = this.clean(content)
+		this.get(id)
+		this.db.run(
+			'UPDATE prompt_versions SET content = ? WHERE id = ?',
+			trimmed,
+			id,
+		)
+		return this.get(id)
+	}
+
+	/** Usuwa wersję, której nie używa żadna rozmowa (np. próbną). Aktywnej wersji nie można usunąć. */
+	remove(id: number): void {
+		const version = this.get(id)
+		if (version.isActive)
+			throw new ConflictException(
+				"The active version can't be deleted. Activate another one first",
+			)
+		if (version.chatCount > 0)
+			throw new ConflictException(
+				`v${version.version} is used by ${version.chatCount} ${version.chatCount === 1 ? 'chat' : 'chats'}, so it can't be deleted`,
+			)
+		this.db.run('DELETE FROM prompt_versions WHERE id = ?', id)
+	}
+
+	private clean(content: string): string {
+		const trimmed = content?.trim()
+		if (!trimmed) throw new BadRequestException('Prompt cannot be empty')
+		return trimmed
 	}
 
 	activate(id: number): PromptVersion {

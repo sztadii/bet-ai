@@ -3,13 +3,18 @@ export interface DiffLine {
 	text: string
 }
 
+/** Pusty tekst to zero linii (a nie jedna pusta), żeby diff z pustym tekstem nie liczył fałszywego `−1`. */
+function toLines(text: string): string[] {
+	return text === '' ? [] : text.split('\n')
+}
+
 /**
  * Różnica między dwoma tekstami linia po linii (najdłuższy wspólny podciąg).
  * Prompty mają kilkadziesiąt linii, więc pełna tablica LCS (O(n*m)) jest tu w zupełności wystarczająca.
  */
 export function diffLines(before: string, after: string): DiffLine[] {
-	const a = before.split('\n')
-	const b = after.split('\n')
+	const a = toLines(before)
+	const b = toLines(after)
 	const lcs = Array.from({ length: a.length + 1 }, () =>
 		new Array<number>(b.length + 1).fill(0),
 	)

@@ -6,6 +6,8 @@ export interface PromptVersion {
 	content: string
 	isActive: boolean
 	createdAt: string
+	/** Ile rozmów używa tej wersji (z nimi nie da się jej usunąć). */
+	chatCount: number
 }
 
 export interface ModelOption {

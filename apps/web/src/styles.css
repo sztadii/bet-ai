@@ -106,13 +106,6 @@
 	}
 	body {
 		@apply bg-background text-foreground antialiased;
-		/* delikatna poświata u góry nadaje głębię zamiast płaskiego szarego tła */
-		background-image: radial-gradient(
-			1100px 360px at 50% -140px,
-			color-mix(in oklch, var(--primary) 10%, transparent),
-			transparent
-		);
-		background-repeat: no-repeat;
 	}
 	h1,
 	h2,
@@ -247,21 +240,8 @@
 	}
 }
 
-/* Wspólny język wizualny: gradient marki i "powierzchnie" (karty) o tym samym promieniu, ramce i cieniu. */
-:root {
-	--brand-from: oklch(0.54 0.23 266);
-	--brand-to: oklch(0.6 0.22 304);
-}
-
+/* Wspólny język wizualny: "powierzchnie" (karty) o tym samym promieniu, ramce i cieniu. */
 @layer components {
-	.bg-brand {
-		background-image: linear-gradient(
-			135deg,
-			var(--brand-from),
-			var(--brand-to)
-		);
-		color: white;
-	}
 	.surface {
 		background: var(--card);
 		border: 1px solid var(--border);

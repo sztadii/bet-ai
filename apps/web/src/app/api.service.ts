@@ -4,7 +4,7 @@ import {
 	httpResource,
 } from '@angular/common/http'
 import { Injectable, inject } from '@angular/core'
-import { firstValueFrom } from 'rxjs'
+import { firstValueFrom, type Observable } from 'rxjs'
 import type {
 	AgentInfo,
 	ChatStreamEvent,
@@ -45,20 +45,27 @@ export class ApiService {
 	}
 
 	/** Usuwa czat razem z wiadomościami i typem meczu (serwer: 409, gdy agent właśnie odpowiada). */
-	async deleteChat(id: string): Promise<void> {
-		try {
-			await firstValueFrom(this.http.delete<void>(`/api/chats/${id}`))
-		} catch (e) {
-			if (e instanceof HttpErrorResponse)
-				throw new Error(e.error?.message ?? `Error ${e.status}`)
-			throw e
-		}
+	deleteChat(id: string): Promise<void> {
+		return this.call(this.http.delete<void>(`/api/chats/${id}`))
 	}
 
+	/** Nowa wersja promptu (kolejny numer, od razu aktywna) z podanej treści. */
 	saveVersion(content: string): Promise<PromptVersion> {
-		return firstValueFrom(
+		return this.call(
 			this.http.post<PromptVersion>('/api/agent/versions', { content }),
 		)
+	}
+
+	/** Zmienia treść istniejącej wersji w miejscu. */
+	updateVersion(id: number, content: string): Promise<PromptVersion> {
+		return this.call(
+			this.http.put<PromptVersion>(`/api/agent/versions/${id}`, { content }),
+		)
+	}
+
+	/** Usuwa wersję, której nie używa żadna rozmowa (serwer: 409 w przeciwnym razie). */
+	deleteVersion(id: number): Promise<void> {
+		return this.call(this.http.delete<void>(`/api/agent/versions/${id}`))
 	}
 
 	activateVersion(id: number): Promise<PromptVersion> {
@@ -102,6 +109,17 @@ export class ApiService {
 		const response = await fetch(`/api/chats/${chatId}/stream`, { signal })
 		if (response.status === 204) return
 		yield* this.readEvents(response)
+	}
+
+	/** Zamienia błąd HTTP na zwykły Error z komunikatem z serwera. */
+	private async call<T>(request: Observable<T>): Promise<T> {
+		try {
+			return await firstValueFrom(request)
+		} catch (e) {
+			if (e instanceof HttpErrorResponse)
+				throw new Error(e.error?.message ?? `Error ${e.status}`)
+			throw e
+		}
 	}
 
 	private async *readEvents(

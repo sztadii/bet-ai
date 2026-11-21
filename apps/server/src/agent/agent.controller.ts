@@ -1,10 +1,13 @@
 import {
 	Body,
 	Controller,
+	Delete,
 	Get,
+	HttpCode,
 	Param,
 	ParseIntPipe,
 	Post,
+	Put,
 } from '@nestjs/common'
 import { RESULT_FOOTER } from '../claude/match-result.js'
 import { DEFAULT_MODEL, MODELS } from '../claude/models.js'
@@ -31,6 +34,20 @@ export class AgentController {
 	@Post('versions')
 	create(@Body() body: { content: string }) {
 		return this.agent.create(body?.content)
+	}
+
+	@Put('versions/:id')
+	update(
+		@Param('id', ParseIntPipe) id: number,
+		@Body() body: { content: string },
+	) {
+		return this.agent.update(id, body?.content)
+	}
+
+	@Delete('versions/:id')
+	@HttpCode(204)
+	remove(@Param('id', ParseIntPipe) id: number) {
+		this.agent.remove(id)
 	}
 
 	@Post('versions/:id/activate')

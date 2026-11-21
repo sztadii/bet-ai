@@ -1,14 +1,14 @@
 <div class="grid h-full grid-cols-[19rem_1fr]">
 	<!-- lista sesji -->
 	<aside class="flex min-h-0 flex-col border-r bg-card/50">
-		<div class="flex h-14 shrink-0 items-center border-b px-4">
-			<button
-				hlmBtn
-				class="w-full shadow-sm"
-				(click)="newChat()"
-			>
+		<div class="flex h-14 shrink-0 items-center justify-between gap-3 border-b px-5">
+			<h2 class="flex items-center gap-2 text-base font-semibold">
+				Chats
+				<span class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">{{ chats.value()?.length ?? 0 }}</span>
+			</h2>
+			<button hlmBtn size="sm" class="shadow-sm" (click)="newChat()">
 				<span class="text-base leading-none">+</span>
-				New chat
+				New
 			</button>
 		</div>
 
@@ -116,13 +116,13 @@
 
 			<div
 			#scroller
-			class="flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-28px),transparent)]"
+			class="flex-1 overflow-y-auto"
 		>
 				<div class="mx-auto flex max-w-3xl flex-col gap-5 px-6 py-8">
 					@for (m of messages(); track m.id) {
 						@if (m.role === 'user') {
 							<div
-								class="bg-brand animate-in fade-in-0 slide-in-from-bottom-2 max-w-[80%] self-end rounded-2xl rounded-br-md px-5 py-3 text-[15px] leading-relaxed whitespace-pre-wrap shadow-md shadow-primary/20 duration-300"
+								class="bg-primary text-primary-foreground animate-in fade-in-0 slide-in-from-bottom-2 max-w-[80%] self-end rounded-2xl rounded-br-md px-5 py-3 text-[15px] leading-relaxed whitespace-pre-wrap shadow-md shadow-primary/20 duration-300"
 							>
 								{{ m.content }}
 							</div>
@@ -146,7 +146,7 @@
 					}
 					@if (!messages().length && !sending()) {
 						<div class="flex flex-col items-center pt-8 pb-4 text-center">
-							<div class="bg-brand mb-5 grid size-16 place-items-center rounded-2xl shadow-lg shadow-primary/30">
+							<div class="bg-primary text-primary-foreground mb-5 grid size-16 place-items-center rounded-2xl shadow-lg shadow-primary/30">
 								<svg
 									viewBox="0 0 24 24"
 									class="size-8"
