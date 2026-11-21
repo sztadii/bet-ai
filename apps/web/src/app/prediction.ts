@@ -1,10 +1,32 @@
 import type { Prediction } from './models'
 
-/** Przewidywany wynik z pewnością, np. „3:1 (70%)"; bez wyniku pokazuje typ 1/X/2. */
-export function predictionLabel(
-	p: Pick<Prediction, 'score' | 'pick' | 'confidence'> | null | undefined,
-): string | null {
+type PredictionLike = Pick<Prediction, 'score' | 'pick' | 'confidence'>
+
+export interface PredictionParts {
+	/** Przewidywany wynik (np. „3:1"); gdy agent go nie podał, typ 1/X/2. */
+	result: string
+	/** Pewność z procentem (np. „70%"). */
+	confidence: string | null
+}
+
+export function predictionParts(
+	p: PredictionLike | null | undefined,
+): PredictionParts | null {
 	const result = p?.score ?? p?.pick
 	if (!p || !result) return null
-	return p.confidence === null ? result : `${result} (${p.confidence}%)`
+	return {
+		result,
+		confidence: p.confidence === null ? null : `${p.confidence}%`,
+	}
+}
+
+/** Jedna linia tekstu, np. „3:1 (70%)". */
+export function predictionLabel(
+	p: PredictionLike | null | undefined,
+): string | null {
+	const parts = predictionParts(p)
+	if (!parts) return null
+	return parts.confidence
+		? `${parts.result} (${parts.confidence})`
+		: parts.result
 }

@@ -21,7 +21,8 @@ import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
 import { ConfirmationService } from '../../confirmation/confirmation.service'
 import type { Chat, ChatSummary, Message, PromptVersion } from '../../models'
-import { predictionLabel } from '../../prediction'
+import { predictionLabel, predictionParts } from '../../prediction'
+import { selectableItem } from '../../selectable-item'
 
 @Component({
 	selector: 'app-chat-page',
@@ -43,24 +44,21 @@ import { predictionLabel } from '../../prediction'
 					Nowy czat
 				</button>
 
-				<ul class="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1">
+				<ul class="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
 					@for (c of chats.value() ?? []; track c.id) {
 						<li>
 							<a
 								[routerLink]="['/chat', c.id]"
-								class="flex flex-col items-start gap-1.5 rounded-lg border px-3 py-2.5 text-sm transition-colors"
-								[class]="
-									c.id === chatId()
-										? 'border-primary/40 bg-card shadow-xs'
-										: 'border-border/70 bg-card/50 hover:border-border hover:bg-card'
-								"
+								class="block"
+								[class]="selectableItem(c.id === chatId())"
 							>
-								<span class="w-full truncate font-medium">{{ c.title }}</span>
-								@if (predictionLabel(c.prediction); as label) {
-									<span
-										class="rounded-md bg-primary/10 px-2.5 py-1 text-base font-semibold text-primary tabular-nums"
-									>
-										{{ label }}
+								<span class="block truncate font-medium">{{ c.title }}</span>
+								@if (predictionParts(c.prediction); as p) {
+									<span class="mt-0.5 block text-[13px] tabular-nums">
+										<span class="font-semibold text-primary">{{ p.result }}</span>
+										@if (p.confidence) {
+											<span class="ml-1 text-muted-foreground">({{ p.confidence }})</span>
+										}
 									</span>
 								}
 							</a>
@@ -379,6 +377,8 @@ export class ChatPage {
 	}
 
 	protected readonly predictionLabel = predictionLabel
+	protected readonly predictionParts = predictionParts
+	protected readonly selectableItem = selectableItem
 
 	protected async changeAgent(patch: {
 		promptVersionId?: number
