@@ -1,8 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { DbService, toIso } from '../db/db.service.js';
 
-export const MODELS = ['sonnet', 'opus', 'haiku'] as const;
-
 const DEFAULT_PROMPT = `Jesteś analitykiem meczów piłkarskich. Użytkownik podaje Ci mecz do przeanalizowania, a Twoim zadaniem jest wskazać najbardziej prawdopodobny wynik.
 
 Algorytm analizy:
@@ -18,7 +16,6 @@ interface VersionRow {
   id: number;
   version: number;
   content: string;
-  model: string;
   is_active: number;
   created_at: string;
 }
@@ -27,7 +24,6 @@ export interface PromptVersion {
   id: number;
   version: number;
   content: string;
-  model: string;
   isActive: boolean;
   createdAt: string;
 }
@@ -37,7 +33,6 @@ function toVersion(row: VersionRow): PromptVersion {
     id: row.id,
     version: row.version,
     content: row.content,
-    model: row.model,
     isActive: row.is_active === 1,
     createdAt: toIso(row.created_at),
   };
@@ -49,7 +44,7 @@ export class AgentService implements OnModuleInit {
 
   onModuleInit() {
     if (!this.db.get('SELECT id FROM prompt_versions LIMIT 1')) {
-      this.create(DEFAULT_PROMPT, 'sonnet');
+      this.create(DEFAULT_PROMPT);
     }
   }
 
@@ -70,21 +65,17 @@ export class AgentService implements OnModuleInit {
   }
 
   /** Każdy zapis to nowa, niezmienna wersja - od razu aktywna. */
-  create(content: string, model: string): PromptVersion {
+  create(content: string): PromptVersion {
     const trimmed = content?.trim();
     if (!trimmed) throw new BadRequestException('Prompt nie może być pusty');
-    if (!(MODELS as readonly string[]).includes(model)) {
-      throw new BadRequestException(`Model musi być jednym z: ${MODELS.join(', ')}`);
-    }
 
     const id = this.db.transaction(() => {
       const next = this.db.get<{ next: number }>('SELECT COALESCE(MAX(version), 0) + 1 AS next FROM prompt_versions')!.next;
       this.db.run('UPDATE prompt_versions SET is_active = 0');
       return this.db.run(
-        'INSERT INTO prompt_versions (version, content, model, is_active) VALUES (?, ?, ?, 1)',
+        'INSERT INTO prompt_versions (version, content, is_active) VALUES (?, ?, 1)',
         next,
         trimmed,
-        model,
       ).lastInsertRowid;
     });
     return this.get(id);

@@ -4,15 +4,14 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
-import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
 import { ApiService } from '../../api.service';
-import { AgentInfo, PromptVersion } from '../../models';
+import { PromptVersion } from '../../models';
 
 @Component({
   selector: 'app-agent-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmLabelImports, HlmTextareaImports],
+  imports: [DatePipe, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTextareaImports],
   template: `
     <div class="grid h-full grid-cols-[1fr_22rem] gap-6 overflow-y-auto p-6">
       <section class="flex min-w-0 flex-col gap-4">
@@ -21,7 +20,7 @@ import { AgentInfo, PromptVersion } from '../../models';
             <h2 hlmCardTitle>Prompt agenta</h2>
             <p hlmCardDescription>
               Algorytm analizy meczów. Każdy zapis tworzy nową, niezmienną wersję (v{{ nextVersion() }}),
-              którą od razu można testować w czacie.
+              którą wybierzesz w nowym czacie. Model wybierasz osobno, w samej sesji czatu.
             </p>
           </div>
           <div hlmCardContent class="flex flex-col gap-4">
@@ -32,30 +31,17 @@ import { AgentInfo, PromptVersion } from '../../models';
               (input)="draft.set($any($event.target).value)"
             ></textarea>
 
-            <div class="flex items-end gap-4">
-              <div class="flex flex-col gap-1.5">
-                <label hlmLabel for="model">Model</label>
-                <select
-                  id="model"
-                  class="h-9 rounded-md border bg-background px-2 text-sm"
-                  [value]="model()"
-                  (change)="model.set($any($event.target).value)"
-                >
-                  @for (m of info.value()?.models ?? []; track m) {
-                    <option [value]="m" [selected]="m === model()">{{ m }}</option>
-                  }
-                </select>
-              </div>
+            <div class="flex items-center gap-4">
               <button hlmBtn (click)="save()" [disabled]="!canSave() || saving()">
                 {{ saving() ? 'Zapisywanie…' : 'Zapisz jako nową wersję' }}
               </button>
               @if (base(); as b) {
-                <span class="pb-2 text-xs text-muted-foreground">
+                <span class="text-xs text-muted-foreground">
                   {{ canSave() ? 'Zmiany względem v' + b.version : 'Bez zmian względem v' + b.version }}
                 </span>
               }
               @if (error(); as e) {
-                <span class="pb-2 text-xs text-destructive">{{ e }}</span>
+                <span class="text-xs text-destructive">{{ e }}</span>
               }
             </div>
           </div>
@@ -69,7 +55,7 @@ import { AgentInfo, PromptVersion } from '../../models';
             </p>
           </div>
           <div hlmCardContent>
-            <pre class="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">{{ info.value()?.footer }}</pre>
+            <pre class="overflow-x-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">{{ api.info.value()?.footer }}</pre>
           </div>
         </div>
       </section>
@@ -81,7 +67,6 @@ import { AgentInfo, PromptVersion } from '../../models';
             <div hlmCardContent class="flex flex-col gap-2 px-4">
               <div class="flex items-center gap-2">
                 <span class="font-medium">v{{ v.version }}</span>
-                <span hlmBadge variant="outline">{{ v.model }}</span>
                 @if (v.isActive) {
                   <span hlmBadge>aktywna</span>
                 }
@@ -102,14 +87,12 @@ import { AgentInfo, PromptVersion } from '../../models';
   `,
 })
 export class AgentPage {
-  private readonly api = inject(ApiService);
+  protected readonly api = inject(ApiService);
 
   protected readonly versions = httpResource<PromptVersion[]>(() => '/api/agent/versions');
-  protected readonly info = httpResource<AgentInfo>(() => '/api/agent');
 
   protected readonly baseId = signal<number | null>(null);
   protected readonly draft = signal('');
-  protected readonly model = signal('sonnet');
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -118,7 +101,7 @@ export class AgentPage {
   protected readonly canSave = computed(() => {
     const base = this.base();
     const content = this.draft().trim();
-    return !!content && (!base || content !== base.content.trim() || this.model() !== base.model);
+    return !!content && (!base || content !== base.content.trim());
   });
 
   constructor() {
@@ -135,7 +118,6 @@ export class AgentPage {
   protected load(version: PromptVersion) {
     this.baseId.set(version.id);
     this.draft.set(version.content);
-    this.model.set(version.model);
     this.error.set(null);
   }
 
@@ -143,7 +125,7 @@ export class AgentPage {
     this.saving.set(true);
     this.error.set(null);
     try {
-      const created = await this.api.saveVersion(this.draft(), this.model());
+      const created = await this.api.saveVersion(this.draft());
       this.versions.reload();
       this.baseId.set(created.id);
     } catch (e) {

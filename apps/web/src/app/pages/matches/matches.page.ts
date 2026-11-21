@@ -18,9 +18,9 @@ import { Match, Pick, Prediction, VersionStats } from '../../models';
       @if (stats.value()?.length) {
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <span class="text-muted-foreground">Trafność typów (mecze z wpisanym wynikiem):</span>
-          @for (s of stats.value(); track s.promptVersionId) {
+          @for (s of stats.value(); track s.promptVersionId + s.model) {
             <span hlmBadge variant="secondary">
-              v{{ s.version }} · {{ s.model }}: {{ s.correct }}/{{ s.total }} ({{ percent(s) }}%)
+              v{{ s.version }} · {{ api.modelLabel(s.model) }}: {{ s.correct }}/{{ s.total }} ({{ percent(s) }}%)
             </span>
           }
         </div>
@@ -69,7 +69,7 @@ import { Match, Pick, Prediction, VersionStats } from '../../models';
                 <tbody hlmTBody>
                   @for (p of m.predictions; track p.id) {
                     <tr hlmTr>
-                      <td hlmTd class="whitespace-nowrap">v{{ p.promptVersion.version }} · {{ p.promptVersion.model }}</td>
+                      <td hlmTd class="whitespace-nowrap">v{{ p.promptVersion.version }} · {{ api.modelLabel(p.promptVersion.model) }}</td>
                       <td hlmTd>
                         <span hlmBadge [variant]="badgeVariant(m, p)">{{ p.pick ?? '?' }}</span>
                       </td>
@@ -96,7 +96,7 @@ import { Match, Pick, Prediction, VersionStats } from '../../models';
   `,
 })
 export class MatchesPage {
-  private readonly api = inject(ApiService);
+  protected readonly api = inject(ApiService);
 
   protected readonly matches = httpResource<Match[]>(() => '/api/matches');
   protected readonly stats = httpResource<VersionStats[]>(() => '/api/matches/stats');

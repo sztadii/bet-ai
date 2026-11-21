@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AgentService, PromptVersion } from '../agent/agent.service.js';
 import { ClaudeService } from '../claude/claude.service.js';
 import { extractMatchResult, RESULT_FOOTER, StreamFilter } from '../claude/match-result.js';
+import { DEFAULT_MODEL, isValidModel, MODELS } from '../claude/models.js';
 import { DbService, toIso } from '../db/db.service.js';
 import { MatchesService, PredictionDto } from '../matches/matches.service.js';
 
@@ -10,6 +11,7 @@ interface SessionRow {
   id: number;
   claude_session_id: string;
   started: number;
+  model: string;
   prompt_version_id: number;
   match_id: number | null;
   created_at: string;
@@ -33,6 +35,8 @@ export interface ChatSummaryDto {
   id: number;
   title: string;
   createdAt: string;
+  /** po wysłaniu pierwszej wiadomości wersja promptu i model są zablokowane */
+  locked: boolean;
   promptVersion: { id: number; version: number; model: string };
   prediction: PredictionDto | null;
 }
@@ -65,13 +69,32 @@ export class ChatService {
     private readonly matches: MatchesService,
   ) {}
 
-  create(promptVersionId?: number): ChatSummaryDto {
-    const version = promptVersionId ? this.agent.get(promptVersionId) : this.agent.getActive();
+  create(options: { promptVersionId?: number; model?: string } = {}): ChatSummaryDto {
+    const version = options.promptVersionId ? this.agent.get(options.promptVersionId) : this.agent.getActive();
+    const model = options.model ?? DEFAULT_MODEL;
+    this.assertModel(model);
+
     const id = this.db.run(
-      'INSERT INTO chat_sessions (claude_session_id, prompt_version_id) VALUES (?, ?)',
+      'INSERT INTO chat_sessions (claude_session_id, prompt_version_id, model) VALUES (?, ?, ?)',
       randomUUID(),
       version.id,
+      model,
     ).lastInsertRowid;
+    return this.summary(this.session(id), version);
+  }
+
+  /** Wersję promptu i model można zmieniać tylko dopóki w czacie nie ma żadnej wiadomości. */
+  update(id: number, patch: { promptVersionId?: number; model?: string }): ChatSummaryDto {
+    const session = this.session(id);
+    if (this.isLocked(id)) {
+      throw new ConflictException('Nie można zmienić agenta po wysłaniu pierwszej wiadomości');
+    }
+
+    const version = patch.promptVersionId ? this.agent.get(patch.promptVersionId) : this.agent.get(session.prompt_version_id);
+    const model = patch.model ?? session.model;
+    this.assertModel(model);
+
+    this.db.run('UPDATE chat_sessions SET prompt_version_id = ?, model = ? WHERE id = ?', version.id, model, id);
     return this.summary(this.session(id), version);
   }
 
@@ -100,7 +123,11 @@ export class ChatService {
 
     this.busy.add(id);
     try {
-      this.db.run("INSERT INTO messages (session_id, role, content) VALUES (?, 'user', ?)", id, text);
+      const userMessageId = this.db.run(
+        "INSERT INTO messages (session_id, role, content) VALUES (?, 'user', ?)",
+        id,
+        text,
+      ).lastInsertRowid;
 
       const filter = new StreamFilter();
       let full = '';
@@ -108,7 +135,7 @@ export class ChatService {
         for await (const event of this.claude.run({
           prompt: text,
           systemPrompt: `${version.content}\n${RESULT_FOOTER}`,
-          model: version.model,
+          model: session.model,
           claudeSessionId: session.claude_session_id,
           resume: session.started === 1,
           signal,
@@ -118,8 +145,10 @@ export class ChatService {
           if (safe) yield { type: 'delta', text: safe };
         }
       } catch (error) {
-        // pierwsze wywołanie nie powiodło się - następnym razem użyjemy nowego id sesji Claude
+        // pierwsza wiadomość się nie powiodła - czat wraca do stanu "pusty" (można znów zmienić agenta),
+        // a następnym razem użyjemy nowego id sesji Claude
         if (session.started === 0) {
+          this.db.run('DELETE FROM messages WHERE id = ?', userMessageId);
           this.db.run('UPDATE chat_sessions SET claude_session_id = ? WHERE id = ?', randomUUID(), id);
         }
         if (signal.aborted) return;
@@ -141,6 +170,16 @@ export class ChatService {
       yield { type: 'done', message: toMessage(message), chat: this.summary(this.session(id), version) };
     } finally {
       this.busy.delete(id);
+    }
+  }
+
+  private isLocked(sessionId: number): boolean {
+    return !!this.db.get('SELECT 1 FROM messages WHERE session_id = ? LIMIT 1', sessionId);
+  }
+
+  private assertModel(model: string) {
+    if (!isValidModel(model)) {
+      throw new BadRequestException(`Model musi być jednym z: ${MODELS.map((m) => m.id).join(', ')}`);
     }
   }
 
@@ -168,7 +207,8 @@ export class ChatService {
       id: session.id,
       title,
       createdAt: toIso(session.created_at),
-      promptVersion: { id: version.id, version: version.version, model: version.model },
+      locked: this.isLocked(session.id),
+      promptVersion: { id: version.id, version: version.version, model: session.model },
       prediction: this.matches.getPrediction(session.id),
     };
   }

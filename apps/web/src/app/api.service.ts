@@ -1,18 +1,30 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { ChatStreamEvent, ChatSummary, Match, Pick, PromptVersion } from './models';
+import { AgentInfo, ChatStreamEvent, ChatSummary, Match, Pick, PromptVersion } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
 
-  createChat(promptVersionId: number | null): Promise<ChatSummary> {
-    return firstValueFrom(this.http.post<ChatSummary>('/api/chats', { promptVersionId }));
+  /** dostępne modele, model domyślny i stopka formatu */
+  readonly info = httpResource<AgentInfo>(() => '/api/agent');
+
+  modelLabel(id: string): string {
+    return this.info.value()?.models.find((m) => m.id === id)?.label ?? id;
   }
 
-  saveVersion(content: string, model: string): Promise<PromptVersion> {
-    return firstValueFrom(this.http.post<PromptVersion>('/api/agent/versions', { content, model }));
+  createChat(): Promise<ChatSummary> {
+    return firstValueFrom(this.http.post<ChatSummary>('/api/chats', {}));
+  }
+
+  /** Działa tylko, dopóki w czacie nie ma wiadomości (serwer zwróci 409). */
+  updateChat(id: number, patch: { promptVersionId?: number; model?: string }): Promise<ChatSummary> {
+    return firstValueFrom(this.http.patch<ChatSummary>(`/api/chats/${id}`, patch));
+  }
+
+  saveVersion(content: string): Promise<PromptVersion> {
+    return firstValueFrom(this.http.post<PromptVersion>('/api/agent/versions', { content }));
   }
 
   activateVersion(id: number): Promise<PromptVersion> {

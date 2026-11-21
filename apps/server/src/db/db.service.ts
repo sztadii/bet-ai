@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS prompt_versions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   version INTEGER NOT NULL UNIQUE,
   content TEXT NOT NULL,
-  model TEXT NOT NULL,
   is_active INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -28,6 +27,7 @@ CREATE TABLE IF NOT EXISTS chat_sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   claude_session_id TEXT NOT NULL,
   started INTEGER NOT NULL DEFAULT 0,
+  model TEXT NOT NULL DEFAULT 'claude-opus-5-5',
   prompt_version_id INTEGER NOT NULL REFERENCES prompt_versions(id),
   match_id INTEGER REFERENCES matches(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -65,6 +65,29 @@ export class DbService implements OnModuleDestroy {
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     this.db.exec(SCHEMA);
+    this.migrate();
+  }
+
+  /** Model był kiedyś częścią wersji promptu - teraz należy do sesji czatu. */
+  private migrate() {
+    const columns = (table: string) =>
+      this.all<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).map((c) => c.name);
+
+    if (!columns('chat_sessions').includes('model')) {
+      this.db.exec("ALTER TABLE chat_sessions ADD COLUMN model TEXT NOT NULL DEFAULT 'claude-opus-5-5'");
+      if (columns('prompt_versions').includes('model')) {
+        this.db.exec(`UPDATE chat_sessions SET model = COALESCE((
+          SELECT CASE v.model
+            WHEN 'sonnet' THEN 'claude-sonnet-5-5'
+            WHEN 'haiku' THEN 'claude-haiku-5-5'
+            WHEN 'opus' THEN 'claude-opus-5-5'
+            ELSE v.model END
+          FROM prompt_versions v WHERE v.id = chat_sessions.prompt_version_id), 'claude-opus-5-5')`);
+      }
+    }
+    if (columns('prompt_versions').includes('model')) {
+      this.db.exec('ALTER TABLE prompt_versions DROP COLUMN model');
+    }
   }
 
   all<T>(sql: string, ...params: SqlParam[]): T[] {

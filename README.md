@@ -15,13 +15,13 @@ Wymagania: Node 24+ (używamy wbudowanego `node:sqlite`), pnpm 10 i zalogowane `
 
 ## Strony
 
-- **Chat** - rozmowa z agentem. Nowy czat = nowy mecz. Po każdej odpowiedzi agent zwraca werdykt (typ 1/X/2, wynik, pewność), który trafia do Matches.
-- **Matches** - jeden rekord na mecz. Zmiana zdania agenta w tej samej rozmowie nadpisuje predykcję. Ten sam mecz oceniony innymi wersjami promptu pokazuje się jako kolejne wiersze pod jednym meczem. Można wpisać faktyczny wynik i zobaczyć trafność per wersja promptu.
-- **Agent** - edycja promptu. Każdy zapis to nowa, niezmienna wersja (wraz z modelem). Czat zapamiętuje, na której wersji działa.
+- **Chat** - rozmowa z agentem. Nowy czat = nowy mecz. Wersję promptu i model (domyślnie Opus 5.5) wybierasz w nagłówku pustego czatu; po wysłaniu pierwszej wiadomości są zablokowane (serwer zwraca 409). Po każdej odpowiedzi agent zwraca werdykt (typ 1/X/2, wynik, pewność), który trafia do Matches.
+- **Matches** - jeden rekord na mecz. Zmiana zdania agenta w tej samej rozmowie nadpisuje predykcję. Ten sam mecz oceniony innymi wersjami promptu lub modelami pokazuje się jako kolejne wiersze pod jednym meczem. Można wpisać faktyczny wynik i zobaczyć trafność per wersja promptu i model.
+- **Agent** - edycja promptu. Każdy zapis to nowa, niezmienna wersja. Czat zapamiętuje, na której wersji działa.
 
 ## Architektura w skrócie
 
-- Serwer woła `claude -p --session-id/--resume ... --output-format stream-json` (modele: sonnet/opus/haiku, narzędzia: tylko `WebSearch` i `WebFetch`, `--setting-sources ""` dla izolacji od Twoich ustawień).
+- Serwer woła `claude -p --session-id/--resume ... --output-format stream-json` (model z sesji czatu, pełne ID: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-fable-5-2`; narzędzia: tylko `WebSearch` i `WebFetch`, `--setting-sources ""` dla izolacji od Twoich ustawień).
 - Do promptu użytkownika serwer dokleja stałą stopkę (`apps/server/src/claude/match-result.ts`) z poleceniem zwracania bloku `<match_result>{json}</match_result>`, który jest wycinany z czatu i zapisywany jako predykcja.
 - Odpowiedź leci do przeglądarki jako strumień NDJSON (`POST /api/chats/:id/messages`).
 - UI: Angular (zoneless, signals, `httpResource`) + [spartan/ui](https://spartan.ng) (odpowiednik shadcn) w `apps/web/src/app/ui`.

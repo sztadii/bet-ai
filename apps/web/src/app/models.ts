@@ -4,16 +4,22 @@ export interface PromptVersion {
   id: number;
   version: number;
   content: string;
-  model: string;
   isActive: boolean;
   createdAt: string;
 }
 
+export interface ModelOption {
+  id: string;
+  label: string;
+}
+
 export interface AgentInfo {
-  models: string[];
+  models: ModelOption[];
+  defaultModel: string;
   footer: string;
 }
 
+/** Wersja promptu wraz z modelem, na którym działa sesja czatu. */
 export interface VersionRef {
   id: number;
   version: number;
@@ -61,6 +67,8 @@ export interface ChatSummary {
   id: number;
   title: string;
   createdAt: string;
+  /** po wysłaniu pierwszej wiadomości wersja promptu i model są zablokowane */
+  locked: boolean;
   promptVersion: VersionRef;
   prediction: Prediction | null;
 }

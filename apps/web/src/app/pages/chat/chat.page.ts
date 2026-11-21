@@ -29,21 +29,7 @@ import { Chat, ChatSummary, Message, PromptVersion } from '../../models';
     <div class="grid h-full grid-cols-[18rem_1fr]">
       <!-- lista sesji -->
       <aside class="flex min-h-0 flex-col gap-3 border-r p-4">
-        <div class="flex flex-col gap-2">
-          <select
-            class="h-9 rounded-md border bg-background px-2 text-sm"
-            [value]="selectedVersionId() ?? ''"
-            (change)="onVersionChange($event)"
-            aria-label="Wersja promptu dla nowego czatu"
-          >
-            @for (v of versions.value() ?? []; track v.id) {
-              <option [value]="v.id" [selected]="v.id === effectiveVersionId()">
-                v{{ v.version }} · {{ v.model }}{{ v.isActive ? ' (aktywna)' : '' }}
-              </option>
-            }
-          </select>
-          <button hlmBtn (click)="newChat()" [disabled]="!effectiveVersionId()">Nowy czat</button>
-        </div>
+        <button hlmBtn (click)="newChat()">Nowy czat</button>
 
         <ul class="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1">
           @for (c of chats.value() ?? []; track c.id) {
@@ -55,7 +41,7 @@ import { Chat, ChatSummary, Message, PromptVersion } from '../../models';
               >
                 <div class="truncate font-medium">{{ c.title }}</div>
                 <div class="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>v{{ c.promptVersion.version }}</span>
+                  <span>v{{ c.promptVersion.version }} · {{ api.modelLabel(c.promptVersion.model) }}</span>
                   @if (c.prediction?.pick; as pick) {
                     <span hlmBadge variant="secondary">{{ pick }} · {{ c.prediction?.confidence ?? '?' }}%</span>
                   }
@@ -74,7 +60,37 @@ import { Chat, ChatSummary, Message, PromptVersion } from '../../models';
         @if (chat.value(); as c) {
           <div class="flex items-center gap-3 border-b px-6 py-3">
             <h1 class="truncate text-base font-semibold">{{ c.title }}</h1>
-            <span hlmBadge variant="outline">prompt v{{ c.promptVersion.version }} · {{ c.promptVersion.model }}</span>
+            @if (locked()) {
+              <span hlmBadge variant="outline">
+                prompt v{{ c.promptVersion.version }} · {{ api.modelLabel(c.promptVersion.model) }}
+              </span>
+            } @else {
+              <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                Prompt
+                <select
+                  class="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
+                  (change)="changeAgent({ promptVersionId: +$any($event.target).value })"
+                >
+                  @for (v of versions.value() ?? []; track v.id) {
+                    <option [value]="v.id" [selected]="v.id === c.promptVersion.id">
+                      v{{ v.version }}{{ v.isActive ? ' (aktywna)' : '' }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label class="flex items-center gap-1.5 text-xs text-muted-foreground">
+                Model
+                <select
+                  class="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
+                  (change)="changeAgent({ model: $any($event.target).value })"
+                >
+                  @for (m of api.info.value()?.models ?? []; track m.id) {
+                    <option [value]="m.id" [selected]="m.id === c.promptVersion.model">{{ m.label }}</option>
+                  }
+                </select>
+              </label>
+              <span class="text-xs text-muted-foreground">(zablokuje się po pierwszej wiadomości)</span>
+            }
             @if (prediction(); as p) {
               <span hlmBadge>
                 Typ: {{ p.pick ?? '?' }}{{ p.score ? ' (' + p.score + ')' : '' }} · {{ p.confidence ?? '?' }}%
@@ -140,7 +156,7 @@ import { Chat, ChatSummary, Message, PromptVersion } from '../../models';
   `,
 })
 export class ChatPage {
-  private readonly api = inject(ApiService);
+  protected readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
   /** parametr :id z URL (withComponentInputBinding) */
@@ -151,14 +167,11 @@ export class ChatPage {
   protected readonly versions = httpResource<PromptVersion[]>(() => '/api/agent/versions');
   protected readonly chat = httpResource<Chat>(() => (this.chatId() ? `/api/chats/${this.chatId()}` : undefined));
 
-  protected readonly selectedVersionId = signal<number | null>(null);
-  protected readonly effectiveVersionId = computed(
-    () => this.selectedVersionId() ?? this.versions.value()?.find((v) => v.isActive)?.id ?? null,
-  );
-
   /** wiadomości z serwera + te dopisane lokalnie w trakcie rozmowy */
   protected readonly messages = linkedSignal<Message[]>(() => this.chat.value()?.messages ?? []);
   protected readonly liveChat = signal<ChatSummary | null>(null);
+  /** po wysłaniu pierwszej wiadomości (także w trakcie odpowiedzi) agent jest zablokowany */
+  protected readonly locked = computed(() => this.sending() || (this.liveChat() ?? this.chat.value())?.locked === true);
   protected readonly prediction = computed(() => (this.liveChat() ?? this.chat.value())?.prediction ?? null);
 
   protected readonly draft = signal('');
@@ -198,12 +211,20 @@ export class ChatPage {
       : `${base} self-start border bg-card text-card-foreground`;
   }
 
-  protected onVersionChange(event: Event) {
-    this.selectedVersionId.set(Number((event.target as HTMLSelectElement).value));
+  protected async changeAgent(patch: { promptVersionId?: number; model?: string }) {
+    const chatId = this.chatId();
+    if (!chatId) return;
+    try {
+      await this.api.updateChat(chatId, patch);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : String(e));
+    }
+    this.chat.reload();
+    this.chats.reload();
   }
 
   protected async newChat() {
-    const created = await this.api.createChat(this.effectiveVersionId());
+    const created = await this.api.createChat();
     this.chats.reload();
     await this.router.navigate(['/chat', created.id]);
   }
@@ -234,7 +255,13 @@ export class ChatPage {
       for await (const event of this.api.sendMessage(chatId, content, abort.signal)) {
         if (this.chatId() !== chatId) return; // użytkownik przeszedł do innego czatu
         if (event.type === 'delta') this.streaming.update((text) => text + event.text);
-        else if (event.type === 'error') this.error.set(event.message);
+        else if (event.type === 'error') {
+          this.error.set(event.message);
+          this.streaming.set('');
+          // serwer cofa nieudaną pierwszą wiadomość - odtwarzamy stan i oddajemy tekst do ponowienia
+          if (!this.messages().some((m) => m.id > 0)) this.draft.set(content);
+          this.chat.reload();
+        }
         else {
           this.messages.update((list) => [...list, event.message]);
           this.liveChat.set(event.chat);

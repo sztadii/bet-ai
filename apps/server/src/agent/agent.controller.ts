@@ -1,6 +1,7 @@
 import { Body, Controller, Get, ParseIntPipe, Param, Post } from '@nestjs/common';
 import { RESULT_FOOTER } from '../claude/match-result.js';
-import { AgentService, MODELS } from './agent.service.js';
+import { DEFAULT_MODEL, MODELS } from '../claude/models.js';
+import { AgentService } from './agent.service.js';
 
 @Controller('agent')
 export class AgentController {
@@ -8,7 +9,7 @@ export class AgentController {
 
   @Get()
   info() {
-    return { models: MODELS, footer: RESULT_FOOTER.trim() };
+    return { models: MODELS, defaultModel: DEFAULT_MODEL, footer: RESULT_FOOTER.trim() };
   }
 
   @Get('versions')
@@ -17,8 +18,8 @@ export class AgentController {
   }
 
   @Post('versions')
-  create(@Body() body: { content: string; model: string }) {
-    return this.agent.create(body?.content, body?.model);
+  create(@Body() body: { content: string }) {
+    return this.agent.create(body?.content);
   }
 
   @Post('versions/:id/activate')

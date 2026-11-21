@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ChatService } from './chat.service.js';
 
@@ -12,8 +12,13 @@ export class ChatController {
   }
 
   @Post()
-  create(@Body() body: { promptVersionId?: number }) {
-    return this.chat.create(body?.promptVersionId);
+  create(@Body() body: { promptVersionId?: number; model?: string }) {
+    return this.chat.create(body ?? {});
+  }
+
+  @Patch(':id')
+  update(@Param('id', ParseIntPipe) id: number, @Body() body: { promptVersionId?: number; model?: string }) {
+    return this.chat.update(id, body ?? {});
   }
 
   @Get(':id')

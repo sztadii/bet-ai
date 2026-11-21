@@ -36,7 +36,7 @@ describe('MatchesService', () => {
     const { matches, agent, session } = setup();
     const v1 = agent.getActive().id;
     matches.recordResult(session(), v1, result());
-    const v2 = agent.create('Nowy prompt', 'opus').id;
+    const v2 = agent.create('Nowy prompt').id;
     matches.recordResult(session(), v2, result({ pick: '2' }));
 
     const [match] = matches.list();
@@ -68,7 +68,7 @@ describe('MatchesService', () => {
 describe('AgentService', () => {
   it('każdy zapis tworzy nową aktywną wersję', () => {
     const { agent } = setup();
-    const v2 = agent.create('Prompt 2', 'haiku');
+    const v2 = agent.create('Prompt 2');
     expect(v2).toMatchObject({ version: 2, isActive: true });
     expect(agent.list().filter((v) => v.isActive)).toHaveLength(1);
     expect(agent.activate(agent.list()[1].id)).toMatchObject({ version: 1, isActive: true });

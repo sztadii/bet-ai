@@ -56,8 +56,10 @@ interface MatchRow {
 }
 
 const PREDICTION_SELECT = `
-  SELECT p.*, v.version, v.model
-  FROM predictions p JOIN prompt_versions v ON v.id = p.prompt_version_id`;
+  SELECT p.*, v.version, s.model
+  FROM predictions p
+  JOIN prompt_versions v ON v.id = p.prompt_version_id
+  JOIN chat_sessions s ON s.id = p.session_id`;
 
 function toPrediction(row: PredictionRow): PredictionDto {
   return {
@@ -99,15 +101,16 @@ export class MatchesService {
   stats(): VersionStats[] {
     return this.db
       .all<{ prompt_version_id: number; version: number; model: string; total: number; correct: number }>(
-        `SELECT p.prompt_version_id, v.version, v.model,
+        `SELECT p.prompt_version_id, v.version, s.model,
                 COUNT(*) AS total,
                 SUM(CASE WHEN p.pick = m.actual_outcome THEN 1 ELSE 0 END) AS correct
          FROM predictions p
          JOIN matches m ON m.id = p.match_id
          JOIN prompt_versions v ON v.id = p.prompt_version_id
+         JOIN chat_sessions s ON s.id = p.session_id
          WHERE m.actual_outcome IS NOT NULL
-         GROUP BY p.prompt_version_id
-         ORDER BY v.version DESC`,
+         GROUP BY p.prompt_version_id, s.model
+         ORDER BY v.version DESC, s.model`,
       )
       .map((r) => ({
         promptVersionId: r.prompt_version_id,
