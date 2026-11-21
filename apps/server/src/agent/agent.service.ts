@@ -16,7 +16,7 @@ Analysis steps:
 4. Weigh home advantage and the difference in team quality.
 5. Name the most important factors and settle on a pick (1/X/2), a predicted score and a confidence level. The app shows the verdict separately, so do not write a verdict section yourself.
 
-Answer in English, concisely and concretely. If the user gives new information, say what changed and update your verdict.`
+Answer in the language the user writes in (English if you cannot tell), concisely and concretely. If the user gives new information, say what changed and update your verdict.`
 
 interface VersionRow {
 	id: number
