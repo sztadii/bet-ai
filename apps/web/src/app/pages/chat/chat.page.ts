@@ -78,6 +78,13 @@ export class ChatPage {
 		() =>
 			this.sending() || (this.liveChat() ?? this.chat.value())?.locked === true,
 	)
+	/** The last agent answer in the conversation - the one the verdict belongs to. */
+	protected readonly lastAssistantId = computed(() => {
+		const list = this.messages()
+		for (let i = list.length - 1; i >= 0; i--)
+			if (list[i].role === 'assistant') return list[i].id
+		return undefined
+	})
 	protected readonly prediction = computed(
 		() => (this.liveChat() ?? this.chat.value())?.prediction ?? null,
 	)

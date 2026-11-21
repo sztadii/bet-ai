@@ -14,9 +14,9 @@ Analysis steps:
 2. Search the web for the current form of both teams (last 5-6 matches), the league table and the head-to-head record.
 3. Check absences (injuries, suspensions), expected line-ups and context (stakes, fatigue, fixture congestion).
 4. Weigh home advantage and the difference in team quality.
-5. Give a pick (1/X/2), a predicted score and a confidence level, and name the most important factors in your reasoning.
+5. Name the most important factors and settle on a pick (1/X/2), a predicted score and a confidence level. The app shows the verdict separately, so do not write a verdict section yourself.
 
-Answer in English, concisely and concretely. If the user gives new information, update your verdict.`
+Answer in English, concisely and concretely. If the user gives new information, say what changed and update your verdict.`
 
 interface VersionRow {
 	id: number

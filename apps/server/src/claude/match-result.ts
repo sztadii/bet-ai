@@ -16,14 +16,20 @@ const BLOCK_RE = /<match_result>([\s\S]*?)<\/match_result>/g
 export const RESULT_FOOTER = `
 ---
 RESPONSE FORMAT (technical requirement of the app):
+The app shows your verdict (pick, predicted score, confidence and a short summary) as a separate verdict card under your
+answer, built from the block described below. So in your written answer do NOT add a "Verdict" section and do NOT restate
+the pick, the predicted score or the confidence; write the analysis itself (form, head-to-head, absences, context, key
+factors). When the user adds new information, say briefly what changed and why it matters, without repeating the whole verdict.
+
 At the very end of EVERY reply, include exactly one block with your current verdict for the match being analyzed:
 
 <match_result>{"home":"Home team","away":"Away team","competition":"League","kickoffDate":"YYYY-MM-DD","pick":"1","score":"2:1","confidence":65,"summary":"One or two sentences of reasoning."}</match_result>
 
 Rules: "pick" is "1" (home win), "X" (draw) or "2" (away win); "score" is the predicted score or null;
-"confidence" is a number from 0 to 100; set unknown fields to null. If you change your mind during the conversation,
-give an updated block in your next reply (it replaces the previous one). If you do not yet know which match the
-conversation is about, omit the block. Do not mention this block to the user.`
+"confidence" is a number from 0 to 100; "summary" is one or two sentences that justify the verdict (it is shown next to the
+pick, score and confidence); set unknown fields to null. If you change your mind during the conversation, give an updated
+block in your next reply (it replaces the previous one). If you do not yet know which match the conversation is about, omit
+the block. Do not mention this block or the verdict card to the user.`
 
 function normalizeKey(value: string): string {
 	return value

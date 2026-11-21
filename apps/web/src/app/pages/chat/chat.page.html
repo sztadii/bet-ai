@@ -134,14 +134,14 @@
 						} @else {
 							<ng-container
 								[ngTemplateOutlet]="assistantMessage"
-								[ngTemplateOutletContext]="{ $implicit: m.content, time: m.createdAt }"
+								[ngTemplateOutletContext]="{ $implicit: m.content, time: m.createdAt, verdict: m.id === lastAssistantId() }"
 							/>
 						}
 					}
 					@if (sending()) {
 						<ng-container
 							[ngTemplateOutlet]="assistantMessage"
-							[ngTemplateOutletContext]="{ $implicit: streaming(), time: null }"
+							[ngTemplateOutletContext]="{ $implicit: streaming(), time: null, verdict: false }"
 						/>
 					}
 					@if (error(); as e) {
@@ -188,27 +188,6 @@
 			</div>
 
 			<div class="mx-auto flex w-full max-w-3xl flex-col gap-3 px-6 pt-2 pb-5">
-				@if (prediction()?.summary; as summary) {
-					<div class="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/10 px-5 py-3.5 text-sm">
-						<svg
-							viewBox="0 0 24 24"
-							class="mt-0.5 size-4 shrink-0 text-primary"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true"
-						>
-							<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-							<path d="M4 22v-7" />
-						</svg>
-						<span>
-							<span class="mr-2 text-xs font-bold tracking-wide text-primary uppercase">Verdict</span>
-							<span class="leading-relaxed text-foreground">{{ summary }}</span>
-						</span>
-					</div>
-				}
 				<form
 					class="surface p-2 shadow-md transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25"
 					(submit)="send($event)"
@@ -257,7 +236,7 @@
 	</section>
 </div>
 
-<ng-template #assistantMessage let-text let-time="time">
+<ng-template #assistantMessage let-text let-time="time" let-verdict="verdict">
 	<article class="surface animate-in fade-in-0 slide-in-from-bottom-2 overflow-hidden duration-300">
 		<header class="flex items-center gap-3 border-b bg-muted/40 px-5 py-2.5 text-xs text-muted-foreground">
 			<svg
@@ -313,5 +292,19 @@
 				</span>
 			}
 		</div>
+		@if (verdict && prediction()?.summary; as summary) {
+			<div class="flex items-start gap-3 bg-primary/10 px-5 py-3.5 text-sm">
+				<svg viewBox="0 0 24 24" class="mt-0.5 size-4 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /><path d="M4 22v-7" /></svg>
+				<div class="min-w-0">
+					<div class="flex items-center gap-2">
+						<span class="text-xs font-bold tracking-wide text-primary uppercase">Verdict</span>
+						@if (predictionLabel(prediction()); as label) {
+							<span class="font-semibold tabular-nums">{{ label }}</span>
+						}
+					</div>
+					<p class="mt-0.5 leading-relaxed text-foreground">{{ summary }}</p>
+				</div>
+			</div>
+		}
 	</article>
 </ng-template>
