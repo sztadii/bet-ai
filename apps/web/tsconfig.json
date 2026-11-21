@@ -14,14 +14,7 @@
 		"paths": {
 			"@spartan-ng/helm/button": ["./src/app/ui/button/src/index.ts"],
 			"@spartan-ng/helm/utils": ["./src/app/ui/utils/src/index.ts"],
-			"@spartan-ng/helm/input": ["./src/app/ui/input/src/index.ts"],
 			"@spartan-ng/helm/textarea": ["./src/app/ui/textarea/src/index.ts"],
-			"@spartan-ng/helm/card": ["./src/app/ui/card/src/index.ts"],
-			"@spartan-ng/helm/table": ["./src/app/ui/table/src/index.ts"],
-			"@spartan-ng/helm/badge": ["./src/app/ui/badge/src/index.ts"],
-			"@spartan-ng/helm/label": ["./src/app/ui/label/src/index.ts"],
-			"@spartan-ng/helm/separator": ["./src/app/ui/separator/src/index.ts"],
-			"@spartan-ng/helm/alert": ["./src/app/ui/alert/src/index.ts"],
 			"@spartan-ng/helm/alert-dialog": [
 				"./src/app/ui/alert-dialog/src/index.ts"
 			],
