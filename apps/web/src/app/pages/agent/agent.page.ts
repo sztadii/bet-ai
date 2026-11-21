@@ -44,6 +44,11 @@ import type { PromptVersion } from '../../models'
 								<button hlmBtn (click)="save()" [disabled]="!canSave() || saving()">
 									{{ saving() ? 'Zapisywanie…' : 'Zapisz jako nową wersję' }}
 								</button>
+								@if (dirty()) {
+									<button hlmBtn variant="outline" [disabled]="saving()" (click)="cancel()">
+										Anuluj zmiany
+									</button>
+								}
 								@if (base(); as b) {
 									<span class="text-xs text-muted-foreground">
 										{{ canSave() ? 'Zmiany względem v' + b.version : 'Bez zmian względem v' + b.version }}
@@ -82,8 +87,18 @@ import type { PromptVersion } from '../../models'
 					</div>
 					@for (v of versions.value() ?? []; track v.id) {
 						<div
-							class="rounded-xl border bg-card p-4 shadow-xs transition-shadow"
-							[class]="v.id === base()?.id ? 'border-primary/50 ring-3 ring-primary/10' : ''"
+							role="button"
+							tabindex="0"
+							class="rounded-xl border bg-card p-4 shadow-xs transition-all outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+							[class]="
+								v.id === base()?.id
+									? 'border-primary/50 ring-3 ring-primary/10'
+									: 'hover:border-primary/30 hover:shadow-sm'
+							"
+							[attr.aria-pressed]="v.id === base()?.id"
+							(click)="load(v)"
+							(keydown.enter)="onCardKey($event, v)"
+							(keydown.space)="onCardKey($event, v)"
 						>
 							<div class="flex items-center gap-2">
 								<span class="font-medium">v{{ v.version }}</span>
@@ -102,12 +117,18 @@ import type { PromptVersion } from '../../models'
 							<p class="mt-2 line-clamp-3 text-xs leading-relaxed text-muted-foreground">
 								{{ v.content }}
 							</p>
-							<div class="mt-3 flex gap-2">
-								<button hlmBtn variant="outline" size="sm" (click)="load(v)">Wczytaj</button>
-								@if (!v.isActive) {
-									<button hlmBtn variant="secondary" size="sm" (click)="activate(v)">Aktywuj</button>
-								}
-							</div>
+							@if (!v.isActive) {
+								<div class="mt-3">
+									<button
+										hlmBtn
+										variant="secondary"
+										size="sm"
+										(click)="$event.stopPropagation(); activate(v)"
+									>
+										Aktywuj
+									</button>
+								</div>
+							}
 						</div>
 					}
 				</aside>
@@ -140,6 +161,12 @@ export class AgentPage {
 		return !!content && (!base || content !== base.content.trim())
 	})
 
+	/** Edytor różni się od wczytanej wersji (też o same białe znaki) - można cofnąć zmiany. */
+	protected readonly dirty = computed(() => {
+		const base = this.base()
+		return !!base && this.draft() !== base.content
+	})
+
 	constructor() {
 		// po pierwszym załadowaniu wczytaj aktywną wersję do edytora
 		effect(() => {
@@ -155,6 +182,19 @@ export class AgentPage {
 		this.baseId.set(version.id)
 		this.draft.set(version.content)
 		this.error.set(null)
+	}
+
+	/** Klawiatura na karcie wersji (Enter/Spacja); klawisze wciśnięte na przycisku w środku są pomijane. */
+	protected onCardKey(event: Event, version: PromptVersion) {
+		if (event.target !== event.currentTarget) return
+		event.preventDefault()
+		this.load(version)
+	}
+
+	/** Odrzuca niezapisane zmiany i wraca do treści wczytanej wersji. */
+	protected cancel() {
+		const base = this.base()
+		if (base) this.load(base)
 	}
 
 	protected async save() {

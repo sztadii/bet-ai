@@ -17,6 +17,7 @@ import { Router, RouterLink } from '@angular/router'
 import { HlmBadgeImports } from '@spartan-ng/helm/badge'
 import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
 import { ConfirmationService } from '../../confirmation/confirmation.service'
 import type { Chat, ChatSummary, Message, PromptVersion } from '../../models'
@@ -31,6 +32,7 @@ import { predictionLabel } from '../../prediction'
 		HlmButtonImports,
 		HlmBadgeImports,
 		HlmTextareaImports,
+		HlmTooltipImports,
 	],
 	template: `
 		<div class="grid h-full grid-cols-[19rem_1fr]">
@@ -80,6 +82,28 @@ import { predictionLabel } from '../../prediction'
 									prompt v{{ c.promptVersion.version }} · {{ api.modelLabel(c.promptVersion.model) }}
 								</span>
 							} @else {
+								<span
+									hlmTooltip="Zablokuje się po pierwszej wiadomości"
+									position="bottom"
+									tabindex="0"
+									aria-label="Prompt i model zablokują się po pierwszej wiadomości"
+									class="inline-flex cursor-help rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+								>
+									<svg
+										viewBox="0 0 24 24"
+										class="size-4"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<circle cx="12" cy="12" r="10" />
+										<path d="M12 16v-4" />
+										<path d="M12 8h.01" />
+									</svg>
+								</span>
 								<label class="flex items-center gap-2 text-xs text-muted-foreground">
 									Prompt
 									<select
@@ -103,7 +127,6 @@ import { predictionLabel } from '../../prediction'
 										}
 									</select>
 								</label>
-								<span class="text-xs text-muted-foreground">Zablokuje się po pierwszej wiadomości</span>
 							}
 							<button
 								hlmBtn
