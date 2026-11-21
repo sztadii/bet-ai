@@ -15,15 +15,15 @@ const BLOCK_RE = /<match_result>([\s\S]*?)<\/match_result>/g
 /** Instrukcja formatu doklejana do KAŻDEGO promptu agenta (poza edytowalnym promptem użytkownika). */
 export const RESULT_FOOTER = `
 ---
-FORMAT ODPOWIEDZI (wymóg techniczny aplikacji):
-Na samym końcu KAŻDEJ swojej odpowiedzi umieść dokładnie jeden blok z aktualnym werdyktem dla analizowanego meczu:
+RESPONSE FORMAT (technical requirement of the app):
+At the very end of EVERY reply, include exactly one block with your current verdict for the match being analyzed:
 
-<match_result>{"home":"Gospodarz","away":"Gość","competition":"Liga","kickoffDate":"YYYY-MM-DD","pick":"1","score":"2:1","confidence":65,"summary":"Jedno–dwa zdania uzasadnienia."}</match_result>
+<match_result>{"home":"Home team","away":"Away team","competition":"League","kickoffDate":"YYYY-MM-DD","pick":"1","score":"2:1","confidence":65,"summary":"One or two sentences of reasoning."}</match_result>
 
-Zasady: "pick" to "1" (wygrywa gospodarz), "X" (remis) lub "2" (wygrywa gość); "score" to przewidywany wynik lub null;
-"confidence" to liczba 0-100; nieznane pola ustaw na null. Jeśli zmieniasz zdanie podczas rozmowy, w kolejnej odpowiedzi
-podaj zaktualizowany blok (ten blok zastępuje poprzedni). Jeśli nie wiesz jeszcze, którego meczu dotyczy rozmowa, pomiń blok.
-Nie wspominaj użytkownikowi o tym bloku.`
+Rules: "pick" is "1" (home win), "X" (draw) or "2" (away win); "score" is the predicted score or null;
+"confidence" is a number from 0 to 100; set unknown fields to null. If you change your mind during the conversation,
+give an updated block in your next reply (it replaces the previous one). If you do not yet know which match the
+conversation is about, omit the block. Do not mention this block to the user.`
 
 function normalizeKey(value: string): string {
 	return value

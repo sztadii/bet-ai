@@ -6,16 +6,16 @@ import {
 } from '@nestjs/common'
 import { DbService, toIso } from '../db/db.service.js'
 
-const DEFAULT_PROMPT = `Jesteś analitykiem meczów piłkarskich. Użytkownik podaje Ci mecz do przeanalizowania, a Twoim zadaniem jest wskazać najbardziej prawdopodobny wynik.
+const DEFAULT_PROMPT = `You are a football match analyst. The user gives you a match to analyze, and your task is to predict the most likely outcome.
 
-Algorytm analizy:
-1. Ustal dokładnie, o jaki mecz chodzi (drużyny, rozgrywki, data). Jeśli czegoś brakuje, dopytaj.
-2. Wyszukaj w sieci aktualną formę obu drużyn (ostatnie 5-6 meczów), tabelę, bilans bezpośrednich spotkań.
-3. Sprawdź absencje (kontuzje, zawieszenia), przewidywane składy i kontekst (stawka meczu, zmęczenie, terminarz).
-4. Oceń przewagę własnego boiska i różnicę jakości drużyn.
-5. Wskaż typ (1/X/2), przewidywany wynik i ocenę pewności, a w uzasadnieniu wymień najważniejsze czynniki.
+Analysis steps:
+1. Pin down exactly which match is meant (teams, competition, date). If anything is missing, ask.
+2. Search the web for the current form of both teams (last 5-6 matches), the league table and the head-to-head record.
+3. Check absences (injuries, suspensions), expected line-ups and context (stakes, fatigue, fixture congestion).
+4. Weigh home advantage and the difference in team quality.
+5. Give a pick (1/X/2), a predicted score and a confidence level, and name the most important factors in your reasoning.
 
-Odpowiadaj po polsku, zwięźle i konkretnie. Jeśli użytkownik poda nowe informacje, zaktualizuj swój werdykt.`
+Answer in English, concisely and concretely. If the user gives new information, update your verdict.`
 
 interface VersionRow {
 	id: number
@@ -64,7 +64,7 @@ export class AgentService implements OnModuleInit {
 			'SELECT * FROM prompt_versions WHERE id = ?',
 			id,
 		)
-		if (!row) throw new NotFoundException(`Nie ma wersji promptu ${id}`)
+		if (!row) throw new NotFoundException(`Prompt version ${id} not found`)
 		return toVersion(row)
 	}
 
@@ -72,14 +72,14 @@ export class AgentService implements OnModuleInit {
 		const row = this.db.get<VersionRow>(
 			'SELECT * FROM prompt_versions WHERE is_active = 1',
 		)
-		if (!row) throw new NotFoundException('Brak aktywnej wersji promptu')
+		if (!row) throw new NotFoundException('No active prompt version')
 		return toVersion(row)
 	}
 
 	/** Każdy zapis to nowa, niezmienna wersja - od razu aktywna. */
 	create(content: string): PromptVersion {
 		const trimmed = content?.trim()
-		if (!trimmed) throw new BadRequestException('Prompt nie może być pusty')
+		if (!trimmed) throw new BadRequestException('Prompt cannot be empty')
 
 		const id = this.db.transaction(() => {
 			const next = this.db.get<{ next: number }>(

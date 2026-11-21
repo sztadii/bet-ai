@@ -104,7 +104,7 @@ export class ChatService {
 		const session = this.session(id)
 		if (this.isLocked(id)) {
 			throw new ConflictException(
-				'Nie można zmienić agenta po wysłaniu pierwszej wiadomości',
+				'The agent cannot be changed after the first message',
 			)
 		}
 
@@ -151,7 +151,7 @@ export class ChatService {
 	remove(id: number): void {
 		const session = this.session(id)
 		if (this.busy.has(id))
-			throw new ConflictException('Agent wciąż odpowiada w tej sesji')
+			throw new ConflictException('The agent is still answering in this chat')
 
 		this.db.transaction(() => {
 			this.db.run('DELETE FROM chat_sessions WHERE id = ?', id)
@@ -165,12 +165,12 @@ export class ChatService {
 		signal: AbortSignal,
 	): AsyncGenerator<ChatStreamEvent> {
 		const text = content?.trim()
-		if (!text) throw new BadRequestException('Wiadomość nie może być pusta')
+		if (!text) throw new BadRequestException('Message cannot be empty')
 
 		const session = this.session(id)
 		const version = this.agent.get(session.prompt_version_id)
 		if (this.busy.has(id))
-			throw new BadRequestException('Agent wciąż odpowiada w tej sesji')
+			throw new BadRequestException('The agent is still answering in this chat')
 
 		this.busy.add(id)
 		try {
@@ -215,7 +215,7 @@ export class ChatService {
 			}
 
 			const { cleanText, result } = extractMatchResult(full)
-			const reply = cleanText || '(pusta odpowiedź)'
+			const reply = cleanText || '(empty response)'
 			const messageId = this.db.run(
 				"INSERT INTO messages (session_id, role, content) VALUES (?, 'assistant', ?)",
 				id,
@@ -248,7 +248,7 @@ export class ChatService {
 	private assertModel(model: string) {
 		if (!isValidModel(model)) {
 			throw new BadRequestException(
-				`Model musi być jednym z: ${MODELS.map((m) => m.id).join(', ')}`,
+				`Model must be one of: ${MODELS.map((m) => m.id).join(', ')}`,
 			)
 		}
 	}
@@ -258,7 +258,7 @@ export class ChatService {
 			'SELECT * FROM chat_sessions WHERE id = ?',
 			id,
 		)
-		if (!row) throw new NotFoundException(`Nie ma czatu ${id}`)
+		if (!row) throw new NotFoundException(`Chat ${id} not found`)
 		return row
 	}
 
@@ -277,7 +277,7 @@ export class ChatService {
 			? `${match.home} – ${match.away}`
 			: firstUser
 				? firstUser.content.slice(0, 60)
-				: 'Nowy czat'
+				: 'New chat'
 
 		return {
 			id: session.id,

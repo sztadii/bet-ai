@@ -64,9 +64,9 @@ describe('ChatService', () => {
 
 	it('odrzuca nieznany model', () => {
 		const { chat } = setup()
-		expect(() => chat.create({ model: 'gpt-4' })).toThrow(/Model musi być/)
+		expect(() => chat.create({ model: 'gpt-4' })).toThrow(/Model must be/)
 		expect(() => chat.update(chat.create().id, { model: 'sonnet' })).toThrow(
-			/Model musi być/,
+			/Model must be/,
 		)
 	})
 

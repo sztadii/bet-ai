@@ -16,17 +16,17 @@ export type ConfirmationIcon = 'trash' | 'warning' | 'question'
 export interface ConfirmationOptions {
 	title: string
 	description?: string
-	/** Domyślnie „Potwierdź". */
+	/** Defaults to "Confirm". */
 	confirmLabel?: string
-	/** Domyślnie „Anuluj". */
+	/** Defaults to "Cancel". */
 	cancelLabel?: string
-	/** Czerwony wariant dla operacji, których nie da się cofnąć. */
+	/** Red variant for operations that cannot be undone. */
 	destructive?: boolean
-	/** Domyślnie „warning" dla destructive, w przeciwnym razie „question". */
+	/** Defaults to "warning" for destructive dialogs, "question" otherwise. */
 	icon?: ConfirmationIcon
 }
 
-/** Zawartość modala otwieranego przez `ConfirmationService`; nie używaj jej bezpośrednio. */
+/** Content of the modal opened by `ConfirmationService`; do not use it directly. */
 @Component({
 	selector: 'app-confirmation-dialog',
 	changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,7 +83,7 @@ export interface ConfirmationOptions {
 				}
 			</hlm-alert-dialog-header>
 			<hlm-alert-dialog-footer>
-				<button hlmAlertDialogCancel size="lg">{{ options.cancelLabel ?? 'Anuluj' }}</button>
+				<button hlmAlertDialogCancel size="lg">{{ options.cancelLabel ?? 'Cancel' }}</button>
 				@if (options.destructive) {
 					<button
 						hlmAlertDialogAction
@@ -91,11 +91,11 @@ export interface ConfirmationOptions {
 						class="bg-destructive text-white hover:bg-destructive/90"
 						(click)="confirm()"
 					>
-						{{ options.confirmLabel ?? 'Potwierdź' }}
+						{{ options.confirmLabel ?? 'Confirm' }}
 					</button>
 				} @else {
 					<button hlmAlertDialogAction size="lg" (click)="confirm()">
-						{{ options.confirmLabel ?? 'Potwierdź' }}
+						{{ options.confirmLabel ?? 'Confirm' }}
 					</button>
 				}
 			</hlm-alert-dialog-footer>

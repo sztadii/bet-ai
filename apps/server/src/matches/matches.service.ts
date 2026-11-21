@@ -140,7 +140,7 @@ export class MatchesService {
 	setActualOutcome(id: number, outcome: string | null) {
 		if (outcome !== null && !['1', 'X', '2'].includes(outcome)) {
 			throw new BadRequestException(
-				'actualOutcome musi być "1", "X", "2" lub null',
+				'actualOutcome must be "1", "X", "2" or null',
 			)
 		}
 		if (
@@ -150,7 +150,7 @@ export class MatchesService {
 				id,
 			).changes === 0
 		) {
-			throw new NotFoundException(`Nie ma meczu ${id}`)
+			throw new NotFoundException(`Match ${id} not found`)
 		}
 		return this.list().find((m) => m.id === id)
 	}

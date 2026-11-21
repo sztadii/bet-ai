@@ -14,17 +14,17 @@ export type {
 } from './confirmation-dialog'
 
 /**
- * Modal potwierdzenia wywoływany jednym wywołaniem:
+ * Confirmation modal opened with a single call:
  *
  * ```ts
- * if (!(await this.confirmation.confirm({ title: 'Usunąć?', destructive: true }))) return
+ * if (!(await this.confirmation.confirm({ title: 'Delete?', destructive: true }))) return
  * ```
  */
 @Injectable({ providedIn: 'root' })
 export class ConfirmationService {
 	private readonly dialog = inject(BrnDialogService)
 
-	/** `true` po zatwierdzeniu, `false` po „Anuluj" lub Esc. */
+	/** `true` when confirmed, `false` on "Cancel" or Esc. */
 	async confirm(options: ConfirmationOptions): Promise<boolean> {
 		const ref = this.dialog.open<ConfirmationOptions, boolean>(
 			ConfirmationDialog,

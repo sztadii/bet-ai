@@ -14,7 +14,6 @@ import {
 	viewChild,
 } from '@angular/core'
 import { Router, RouterLink } from '@angular/router'
-import { HlmBadgeImports } from '@spartan-ng/helm/badge'
 import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
@@ -31,7 +30,6 @@ import { selectableItem } from '../../selectable-item'
 		RouterLink,
 		NgTemplateOutlet,
 		HlmButtonImports,
-		HlmBadgeImports,
 		HlmTextareaImports,
 		HlmTooltipImports,
 	],
@@ -41,7 +39,7 @@ import { selectableItem } from '../../selectable-item'
 			<aside class="flex min-h-0 flex-col gap-4 border-r p-4">
 				<button hlmBtn (click)="newChat()">
 					<span class="text-base leading-none">+</span>
-					Nowy czat
+					New chat
 				</button>
 
 				<ul class="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
@@ -64,7 +62,7 @@ import { selectableItem } from '../../selectable-item'
 							</a>
 						</li>
 					} @empty {
-						<li class="px-3 py-2 text-sm text-muted-foreground">Brak czatów. Zacznij nowy.</li>
+						<li class="px-3 py-2 text-sm text-muted-foreground">No chats yet. Start a new one.</li>
 					}
 				</ul>
 			</aside>
@@ -76,15 +74,15 @@ import { selectableItem } from '../../selectable-item'
 						<h1 class="min-w-0 truncate text-[15px] font-semibold">{{ c.title }}</h1>
 						<div class="ml-auto flex flex-wrap items-center gap-3">
 							@if (locked()) {
-								<span hlmBadge variant="outline">
-									prompt v{{ c.promptVersion.version }} · {{ api.modelLabel(c.promptVersion.model) }}
+								<span class="text-sm text-muted-foreground">
+									Prompt v{{ c.promptVersion.version }} · {{ api.modelLabel(c.promptVersion.model) }}
 								</span>
 							} @else {
 								<span
-									hlmTooltip="Zablokuje się po pierwszej wiadomości"
+									hlmTooltip="Locks after the first message"
 									position="bottom"
 									tabindex="0"
-									aria-label="Prompt i model zablokują się po pierwszej wiadomości"
+									aria-label="Prompt and model lock after the first message"
 									class="inline-flex cursor-help rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
 								>
 									<svg
@@ -110,7 +108,7 @@ import { selectableItem } from '../../selectable-item'
 									>
 										@for (v of versions.value() ?? []; track v.id) {
 											<option [value]="v.id" [selected]="v.id === c.promptVersion.id">
-												v{{ v.version }}{{ v.isActive ? ' (aktywna)' : '' }}
+												v{{ v.version }}{{ v.isActive ? ' (active)' : '' }}
 											</option>
 										}
 									</select>
@@ -128,11 +126,11 @@ import { selectableItem } from '../../selectable-item'
 							}
 							<button
 								hlmBtn
-								variant="ghost"
+								variant="outline"
 								size="icon-sm"
 								class="text-muted-foreground hover:text-destructive"
-								title="Usuń czat"
-								aria-label="Usuń czat"
+								title="Delete chat"
+								aria-label="Delete chat"
 								[disabled]="sending() || deleting()"
 								(click)="deleteChat()"
 							>
@@ -202,9 +200,9 @@ import { selectableItem } from '../../selectable-item'
 												<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
 											</svg>
 										</div>
-										<p class="font-medium">Zacznij analizę meczu</p>
+										<p class="font-medium">Start a match analysis</p>
 										<p class="mt-1 max-w-sm text-sm text-muted-foreground">
-											Napisz, jaki mecz mam przeanalizować (drużyny, rozgrywki, data).
+											Tell me which match to analyze (teams, competition, date).
 										</p>
 									</div>
 								</div>
@@ -219,7 +217,7 @@ import { selectableItem } from '../../selectable-item'
 									<span
 										class="mt-0.5 shrink-0 text-xs font-semibold tracking-wide text-accent-foreground uppercase"
 									>
-										Werdykt
+										Verdict
 									</span>
 									<span class="text-foreground/80">{{ summary }}</span>
 								</div>
@@ -233,7 +231,7 @@ import { selectableItem } from '../../selectable-item'
 										hlmTextarea
 										class="max-h-48 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-2 shadow-none focus-visible:ring-0 dark:bg-transparent"
 										rows="1"
-										placeholder="Napisz do agenta…"
+										placeholder="Message the agent…"
 										[value]="draft()"
 										(input)="draft.set($any($event.target).value)"
 										(keydown.enter)="onEnter($event)"
@@ -244,7 +242,7 @@ import { selectableItem } from '../../selectable-item'
 										type="submit"
 										size="icon"
 										class="shrink-0 rounded-full"
-										aria-label="Wyślij"
+										aria-label="Send"
 										[disabled]="sending() || !draft().trim()"
 									>
 										<svg
@@ -264,17 +262,17 @@ import { selectableItem } from '../../selectable-item'
 								</div>
 							</form>
 							<p class="text-center text-[11px] text-muted-foreground">
-								Enter wysyła · Shift+Enter nowa linia
+								Enter to send · Shift+Enter for a new line
 							</p>
 						</div>
 					</div>
 				} @else if (chatId() && chat.isLoading()) {
-					<p class="p-6 text-sm text-muted-foreground">Ładowanie…</p>
+					<p class="p-6 text-sm text-muted-foreground">Loading…</p>
 				} @else {
 					<div class="grid flex-1 place-items-center px-6 text-center">
 						<div>
-							<p class="font-medium">Brak otwartego czatu</p>
-							<p class="mt-1 text-sm text-muted-foreground">Wybierz czat z listy albo zacznij nowy.</p>
+							<p class="font-medium">No chat open</p>
+							<p class="mt-1 text-sm text-muted-foreground">Pick a chat from the list or start a new one.</p>
 						</div>
 					</div>
 				}
@@ -298,7 +296,7 @@ import { selectableItem } from '../../selectable-item'
 								<span class="size-1.5 animate-pulse rounded-full bg-current [animation-delay:200ms]"></span>
 								<span class="size-1.5 animate-pulse rounded-full bg-current [animation-delay:400ms]"></span>
 							</span>
-							Agent analizuje…
+							Agent is analyzing…
 						</span>
 					}
 				</div>
@@ -403,11 +401,11 @@ export class ChatPage {
 		const summary = this.liveChat() ?? this.chat.value()
 		const p = summary?.prediction
 		return this.confirmation.confirm({
-			title: p ? `Usunąć czat „${summary?.title}”?` : 'Usunąć ten czat?',
+			title: p ? `Delete chat “${summary?.title}”?` : 'Delete this chat?',
 			description: p
-				? `Zniknie też typ meczu: ${this.predictionLabel(p) ?? '?'}. Nie można tego cofnąć.`
-				: 'Nie można tego cofnąć.',
-			confirmLabel: 'Usuń czat',
+				? `The prediction ${this.predictionLabel(p) ?? '?'} will be deleted too. This can't be undone.`
+				: "This can't be undone.",
+			confirmLabel: 'Delete chat',
 			destructive: true,
 		})
 	}

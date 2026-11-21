@@ -24,7 +24,7 @@ import { selectableItem } from '../../selectable-item'
 			<!-- wersje promptu -->
 			<aside class="flex min-h-0 flex-col gap-3 border-r p-4">
 				<div class="flex items-baseline justify-between px-1 pt-1">
-					<h2 class="text-sm font-semibold">Wersje promptu</h2>
+					<h2 class="text-sm font-semibold">Prompt versions</h2>
 					<span class="text-xs text-muted-foreground tabular-nums">{{ versions.value()?.length ?? 0 }}</span>
 				</div>
 
@@ -47,11 +47,11 @@ import { selectableItem } from '../../selectable-item'
 											class="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2 py-0.5 text-xs font-medium text-success"
 										>
 											<span class="size-1.5 rounded-full bg-success"></span>
-											aktywna
+											active
 										</span>
 									}
 									<span class="ml-auto text-xs text-muted-foreground tabular-nums">
-										{{ v.createdAt | date: 'dd.MM HH:mm' }}
+										{{ v.createdAt | date: 'MMM d, HH:mm' }}
 									</span>
 								</div>
 								<p class="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -65,7 +65,7 @@ import { selectableItem } from '../../selectable-item'
 										class="mt-2 bg-card"
 										(click)="$event.stopPropagation(); activate(v)"
 									>
-										Aktywuj
+										Activate
 									</button>
 								}
 							</div>
@@ -77,9 +77,9 @@ import { selectableItem } from '../../selectable-item'
 			<!-- edytor -->
 			<section class="flex min-h-0 flex-col bg-card">
 				<div class="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b px-6 py-2">
-					<h1 class="text-[15px] font-semibold">Prompt agenta</h1>
+					<h1 class="text-[15px] font-semibold">Agent prompt</h1>
 					<p class="text-xs text-muted-foreground">
-						Każdy zapis tworzy nową, niezmienną wersję (v{{ nextVersion() }}), którą wybierzesz w nowym czacie.
+						Every save creates a new, immutable version (v{{ nextVersion() }}) that you can pick in a new chat.
 					</p>
 				</div>
 
@@ -108,12 +108,12 @@ import { selectableItem } from '../../selectable-item'
 								>
 									<path d="m9 18 6-6-6-6" />
 								</svg>
-								Stopka formatu
-								<span class="text-xs font-normal text-muted-foreground">tylko do odczytu</span>
+								Format footer
+								<span class="text-xs font-normal text-muted-foreground">read-only</span>
 							</summary>
 							<div class="flex flex-col gap-3 border-t px-4 py-4">
 								<p class="text-xs text-muted-foreground">
-									Aplikacja dokleja ją do każdego promptu, żeby wyciągnąć werdykt z rozmowy. Nie musisz jej pisać.
+									The app appends it to every prompt to extract the verdict from the conversation. You do not need to write it.
 								</p>
 								<pre
 									class="max-h-72 overflow-auto rounded-md bg-muted/60 p-3 text-xs leading-relaxed whitespace-pre-wrap"
@@ -127,15 +127,10 @@ import { selectableItem } from '../../selectable-item'
 				<div class="border-t py-3">
 					<div class="mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 px-6">
 						<button hlmBtn (click)="save()" [disabled]="!canSave() || saving()">
-							{{ saving() ? 'Zapisywanie…' : 'Zapisz jako nową wersję' }}
+							{{ saving() ? 'Saving…' : 'Save as new version' }}
 						</button>
 						@if (dirty()) {
-							<button hlmBtn variant="outline" [disabled]="saving()" (click)="cancel()">Anuluj zmiany</button>
-						}
-						@if (base(); as b) {
-							<span class="text-xs text-muted-foreground">
-								{{ canSave() ? 'Zmiany względem v' + b.version : 'Bez zmian względem v' + b.version }}
-							</span>
+							<button hlmBtn variant="outline" [disabled]="saving()" (click)="cancel()">Discard changes</button>
 						}
 						@if (error(); as e) {
 							<span class="text-xs text-destructive">{{ e }}</span>

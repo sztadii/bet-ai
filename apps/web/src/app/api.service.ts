@@ -45,7 +45,7 @@ export class ApiService {
 			await firstValueFrom(this.http.delete<void>(`/api/chats/${id}`))
 		} catch (e) {
 			if (e instanceof HttpErrorResponse)
-				throw new Error(e.error?.message ?? `Błąd ${e.status}`)
+				throw new Error(e.error?.message ?? `Error ${e.status}`)
 			throw e
 		}
 	}
@@ -87,7 +87,7 @@ export class ApiService {
 			const body = (await response.json().catch(() => null)) as {
 				message?: string
 			} | null
-			throw new Error(body?.message ?? `Błąd ${response.status}`)
+			throw new Error(body?.message ?? `Error ${response.status}`)
 		}
 
 		const reader = response.body

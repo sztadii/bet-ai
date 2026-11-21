@@ -110,14 +110,14 @@ export class ClaudeService {
 				} else if (parsed.type === 'result') {
 					sawResult = true
 					if (parsed.is_error)
-						resultError = parsed.result ?? 'Claude zwrócił błąd'
+						resultError = parsed.result ?? 'Claude returned an error'
 				}
 			}
 
 			const code = await exited
 			if (resultError) throw new Error(resultError)
 			if (!sawResult)
-				throw new Error(stderr.trim() || `claude zakończył się kodem ${code}`)
+				throw new Error(stderr.trim() || `claude exited with code ${code}`)
 		} finally {
 			if (child.exitCode === null) child.kill('SIGTERM')
 		}

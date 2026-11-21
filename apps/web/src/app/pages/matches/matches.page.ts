@@ -16,8 +16,8 @@ import type { Match, Pick, Prediction, VersionStats } from '../../models'
 				@if (stats.value()?.length) {
 					<section class="flex flex-col gap-3">
 						<div class="flex items-baseline gap-2">
-							<h2 class="text-sm font-semibold">Trafność typów</h2>
-							<span class="text-xs text-muted-foreground">mecze z wpisanym wynikiem</span>
+							<h2 class="text-sm font-semibold">Prediction accuracy</h2>
+							<span class="text-xs text-muted-foreground">matches with a recorded result</span>
 						</div>
 						<div class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
 							@for (s of stats.value(); track s.promptVersionId + s.model) {
@@ -47,14 +47,14 @@ import type { Match, Pick, Prediction, VersionStats } from '../../models'
 								<div class="min-w-0">
 									<h2 class="truncate text-[15px] font-semibold">{{ m.home }} – {{ m.away }}</h2>
 									<p class="mt-0.5 text-xs text-muted-foreground">
-										{{ m.kickoffDate ? (m.kickoffDate | date: 'dd.MM.yyyy') : 'brak daty' }}
+										{{ m.kickoffDate ? (m.kickoffDate | date: 'd MMM y') : 'no date' }}
 										@if (m.competition) {
 											· {{ m.competition }}
 										}
 									</p>
 								</div>
-								<div class="ml-auto flex items-center gap-2" role="group" aria-label="Faktyczny wynik">
-									<span class="text-xs text-muted-foreground">Wynik</span>
+								<div class="ml-auto flex items-center gap-2" role="group" aria-label="Actual result">
+									<span class="text-xs text-muted-foreground">Result</span>
 									<div class="inline-flex rounded-lg bg-muted p-0.5">
 										@for (o of outcomes; track o) {
 											<button
@@ -63,7 +63,7 @@ import type { Match, Pick, Prediction, VersionStats } from '../../models'
 												[class]="
 													m.actualOutcome === o
 														? 'bg-primary text-primary-foreground shadow-xs'
-														: 'text-muted-foreground hover:text-foreground'
+														: 'text-muted-foreground hover:bg-card hover:text-foreground'
 												"
 												[attr.aria-pressed]="m.actualOutcome === o"
 												(click)="setOutcome(m, o)"
@@ -80,10 +80,10 @@ import type { Match, Pick, Prediction, VersionStats } from '../../models'
 									class="grid grid-cols-[9rem_4.5rem_4rem_8rem_minmax(0,1fr)_1rem] items-center gap-4 px-5 py-2 text-xs font-medium text-muted-foreground"
 								>
 									<span>Prompt</span>
-									<span>Typ</span>
-									<span>Wynik</span>
-									<span>Pewność</span>
-									<span>Uzasadnienie</span>
+									<span>Pick</span>
+									<span>Score</span>
+									<span>Confidence</span>
+									<span>Reasoning</span>
 									<span></span>
 								</div>
 								<ul class="divide-y divide-border/60 border-t border-border/60">
@@ -151,9 +151,9 @@ import type { Match, Pick, Prediction, VersionStats } from '../../models'
 					} @empty {
 						<div class="grid place-items-center py-24 text-center">
 							<div>
-								<p class="font-medium">Brak meczów</p>
+								<p class="font-medium">No matches yet</p>
 								<p class="mt-1 max-w-sm text-sm text-muted-foreground">
-									Porozmawiaj z agentem w zakładce Chat, a wyniki pojawią się tutaj.
+									Chat with the agent in the Chat tab and the results will show up here.
 								</p>
 							</div>
 						</div>
@@ -188,7 +188,7 @@ export class MatchesPage {
 
 	protected pickTitle(match: Match, p: Prediction): string | null {
 		if (!match.actualOutcome) return null
-		return p.pick === match.actualOutcome ? 'Trafiony' : 'Nietrafiony'
+		return p.pick === match.actualOutcome ? 'Correct' : 'Wrong'
 	}
 
 	protected async setOutcome(match: Match, outcome: Pick) {
