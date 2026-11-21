@@ -11,7 +11,6 @@ import {
 } from '@angular/core'
 import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
-import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
 import { ConfirmationService } from '../../confirmation/confirmation.service'
 import { diffLines } from '../../line-diff'
@@ -21,7 +20,7 @@ import { selectableItem } from '../../selectable-item'
 @Component({
 	selector: 'app-agent-page',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [DatePipe, HlmButtonImports, HlmTextareaImports, HlmTooltipImports],
+	imports: [DatePipe, HlmButtonImports, HlmTextareaImports],
 	templateUrl: './agent.page.html',
 })
 export class AgentPage {
