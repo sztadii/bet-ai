@@ -5,13 +5,14 @@ import {
 	Get,
 	HttpCode,
 	Param,
-	ParseIntPipe,
+	ParseUUIDPipe,
 	Patch,
 	Post,
 	Res,
 } from '@nestjs/common'
 import type { Response } from 'express'
 import { ChatService } from './chat.service.js'
+import { ChatRun } from './chat-run.js'
 
 @Controller('chats')
 export class ChatController {
@@ -29,38 +30,49 @@ export class ChatController {
 
 	@Patch(':id')
 	update(
-		@Param('id', ParseIntPipe) id: number,
+		@Param('id', ParseUUIDPipe) id: string,
 		@Body() body: { promptVersionId?: number; model?: string },
 	) {
 		return this.chat.update(id, body ?? {})
 	}
 
 	@Get(':id')
-	get(@Param('id', ParseIntPipe) id: number) {
+	get(@Param('id', ParseUUIDPipe) id: string) {
 		return this.chat.get(id)
 	}
 
 	@Delete(':id')
 	@HttpCode(204)
-	remove(@Param('id', ParseIntPipe) id: number) {
+	remove(@Param('id', ParseUUIDPipe) id: string) {
 		this.chat.remove(id)
 	}
 
 	/** Odpowiedź jako strumień NDJSON: {type:'delta'|'done'|'error', ...} w osobnych liniach. */
 	@Post(':id/messages')
 	async send(
-		@Param('id', ParseIntPipe) id: number,
+		@Param('id', ParseUUIDPipe) id: string,
 		@Body() body: { content: string },
 		@Res() res: Response,
 	) {
-		const abort = new AbortController()
-		res.on('close', () => {
-			if (!res.writableEnded) abort.abort()
-		})
+		// błędy walidacji lecą tu, przed nagłówkami strumienia, więc wracają jako normalny kod HTTP
+		await this.stream(this.chat.start(id, body?.content), res)
+	}
 
-		const stream = this.chat.send(id, body?.content, abort.signal)
-		// pierwszy element pobieramy przed nagłówkami, żeby błędy walidacji zwróciły normalny kod HTTP
-		const first = await stream.next()
+	/** Podpina się pod trwającą odpowiedź agenta (np. po odświeżeniu strony); 204, gdy agent nie pracuje. */
+	@Get(':id/stream')
+	async attach(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+		const run = this.chat.activeRun(id)
+		if (!run) {
+			res.status(204).end()
+			return
+		}
+		await this.stream(run, res)
+	}
+
+	private async stream(run: ChatRun, res: Response) {
+		// zamknięcie połączenia tylko odpina słuchacza - agent pracuje dalej i zapisze odpowiedź
+		const closed = new AbortController()
+		res.on('close', () => closed.abort())
 
 		res
 			.status(200)
@@ -68,10 +80,8 @@ export class ChatController {
 		res.setHeader('Cache-Control', 'no-cache')
 		res.flushHeaders()
 
-		if (!first.done) {
-			res.write(`${JSON.stringify(first.value)}\n`)
-			for await (const event of stream) res.write(`${JSON.stringify(event)}\n`)
-		}
+		for await (const event of run.subscribe(closed.signal))
+			res.write(`${JSON.stringify(event)}\n`)
 		res.end()
 	}
 }

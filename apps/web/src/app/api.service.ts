@@ -31,7 +31,7 @@ export class ApiService {
 
 	/** Działa tylko, dopóki w czacie nie ma wiadomości (serwer zwróci 409). */
 	updateChat(
-		id: number,
+		id: string,
 		patch: { promptVersionId?: number; model?: string },
 	): Promise<ChatSummary> {
 		return firstValueFrom(
@@ -40,7 +40,7 @@ export class ApiService {
 	}
 
 	/** Usuwa czat razem z wiadomościami i typem meczu (serwer: 409, gdy agent właśnie odpowiada). */
-	async deleteChat(id: number): Promise<void> {
+	async deleteChat(id: string): Promise<void> {
 		try {
 			await firstValueFrom(this.http.delete<void>(`/api/chats/${id}`))
 		} catch (e) {
@@ -73,7 +73,7 @@ export class ApiService {
 
 	/** Wysyła wiadomość i zwraca strumień zdarzeń (NDJSON) z odpowiedzią agenta. */
 	async *sendMessage(
-		chatId: number,
+		chatId: string,
 		content: string,
 		signal?: AbortSignal,
 	): AsyncGenerator<ChatStreamEvent> {
@@ -83,6 +83,25 @@ export class ApiService {
 			body: JSON.stringify({ content }),
 			signal,
 		})
+		yield* this.readEvents(response)
+	}
+
+	/**
+	 * Podpina się pod odpowiedź, którą agent właśnie pisze (np. po odświeżeniu strony): najpierw
+	 * dostaje tekst, który już powstał, potem resztę na żywo. Nic nie zwraca, gdy agent nie pracuje.
+	 */
+	async *attach(
+		chatId: string,
+		signal?: AbortSignal,
+	): AsyncGenerator<ChatStreamEvent> {
+		const response = await fetch(`/api/chats/${chatId}/stream`, { signal })
+		if (response.status === 204) return
+		yield* this.readEvents(response)
+	}
+
+	private async *readEvents(
+		response: Response,
+	): AsyncGenerator<ChatStreamEvent> {
 		if (!response.ok || !response.body) {
 			const body = (await response.json().catch(() => null)) as {
 				message?: string

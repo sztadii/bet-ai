@@ -1,9 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { ConflictException, NotFoundException } from '@nestjs/common'
 import { AgentService } from '../agent/agent.service.js'
 import { ClaudeRunOptions, ClaudeService } from '../claude/claude.service.js'
 import { DbService } from '../db/db.service.js'
 import { MatchesService } from '../matches/matches.service.js'
-import { ChatService } from './chat.service.js'
+import { ChatService, ChatStreamEvent } from './chat.service.js'
 
 const REPLY = 'Typ: gospodarze.'
 const BLOCK =
@@ -28,10 +29,9 @@ function setup(
 			},
 	} as unknown as ClaudeService
 	const chat = new ChatService(db, agent, claude, new MatchesService(db))
-	const send = async (id: number, text: string) => {
+	const send = async (id: string, text: string) => {
 		const events = []
-		for await (const e of chat.send(id, text, new AbortController().signal))
-			events.push(e)
+		for await (const e of chat.start(id, text).subscribe()) events.push(e)
 		return events
 	}
 	return { db, agent, chat, calls, send }
@@ -159,9 +159,24 @@ describe('ChatService', () => {
 			expect(count(db, 'chat_sessions')).toBe(0)
 		})
 
+		it('id czatu to UUID, a lista jest od najnowszego', () => {
+			const { chat } = setup()
+			const first = chat.create()
+			const second = chat.create()
+			expect(first.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-/)
+			expect(first.id).not.toBe(second.id)
+			expect(chat.list().map((c) => c.id)).toEqual([second.id, first.id])
+		})
+
+		it('numery nie rosną po usunięciu: nowy czat nie dostaje "dużego" id', () => {
+			const { chat } = setup()
+			for (let i = 0; i < 5; i++) chat.remove(chat.create().id)
+			expect(chat.create().id).toMatch(/^[0-9a-f-]{36}$/)
+		})
+
 		it('zwraca 404 dla nieznanego czatu', () => {
 			const { chat } = setup()
-			expect(() => chat.remove(999)).toThrow(NotFoundException)
+			expect(() => chat.remove(randomUUID())).toThrow(NotFoundException)
 		})
 
 		it('nie usuwa czatu, w którym agent właśnie odpowiada', async () => {
@@ -181,6 +196,100 @@ describe('ChatService', () => {
 			release()
 			await pending
 			expect(() => chat.remove(id)).not.toThrow()
+		})
+	})
+
+	describe('odpowiedź w tle (odświeżenie strony)', () => {
+		const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+		/** Agent, który odpowiada w dwóch kawałkach; drugi czeka na `release()`. */
+		function slowAgent() {
+			let release = () => {}
+			const gate = new Promise<void>((resolve) => {
+				release = resolve
+			})
+			const run = async function* () {
+				yield { type: 'delta' as const, text: 'Hello ' }
+				await gate
+				yield { type: 'delta' as const, text: `world.\n\n${BLOCK}` }
+			}
+			return { run, release }
+		}
+
+		it('agent kończy pracę i zapisuje odpowiedź, gdy nikt nie słucha', async () => {
+			const { run, release } = slowAgent()
+			const { chat, db } = setup(run)
+			const { id } = chat.create()
+
+			chat.start(id, 'A - B') // bez subskrypcji: jak po zamknięciu karty
+			await tick()
+			expect(chat.get(id).running).toBe(true)
+
+			release()
+			await vi.waitFor(() => expect(chat.get(id).running).toBe(false))
+			expect(chat.get(id).messages.map((m) => m.role)).toEqual([
+				'user',
+				'assistant',
+			])
+			expect(chat.get(id).messages[1].content).toBe('Hello world.')
+			expect(
+				db.get<{ n: number }>('SELECT COUNT(*) AS n FROM predictions')?.n,
+			).toBe(1)
+		})
+
+		it('po odświeżeniu można się podpiąć: najpierw tekst do tej pory, potem reszta', async () => {
+			const { run, release } = slowAgent()
+			const { chat } = setup(run)
+			const { id } = chat.create()
+			chat.start(id, 'A - B')
+			await tick()
+
+			const attached = chat.activeRun(id)
+			if (!attached) throw new Error('expected an active run')
+			const events: ChatStreamEvent[] = []
+			const reader = (async () => {
+				for await (const e of attached.subscribe()) events.push(e)
+			})()
+			await tick()
+			expect(events).toEqual([{ type: 'delta', text: 'Hello ' }])
+
+			release()
+			await reader
+			expect(events.map((e) => e.type)).toEqual(['delta', 'delta', 'done'])
+			expect(events.at(-1)).toMatchObject({
+				type: 'done',
+				chat: { running: false },
+			})
+		})
+
+		it('odpięcie słuchacza nie przerywa agenta', async () => {
+			const { run, release } = slowAgent()
+			const { chat } = setup(run)
+			const { id } = chat.create()
+			const started = chat.start(id, 'A - B')
+			await tick()
+
+			const closed = new AbortController()
+			const seen: ChatStreamEvent[] = []
+			const reader = (async () => {
+				for await (const e of started.subscribe(closed.signal)) seen.push(e)
+			})()
+			await tick()
+			closed.abort() // jak zamknięte połączenie
+			await reader
+			expect(seen).toEqual([{ type: 'delta', text: 'Hello ' }])
+
+			expect(chat.activeRun(id)).toBe(started)
+			release()
+			await vi.waitFor(() => expect(chat.get(id).running).toBe(false))
+		})
+
+		it('activeRun zwraca undefined, gdy agent nie pracuje', async () => {
+			const { chat, send } = setup()
+			const { id } = chat.create()
+			expect(chat.activeRun(id)).toBeUndefined()
+			await send(id, 'A - B')
+			expect(chat.activeRun(id)).toBeUndefined()
 		})
 	})
 })

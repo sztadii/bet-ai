@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { AgentService } from '../agent/agent.service.js'
 import { DbService } from '../db/db.service.js'
 import { MatchesService } from './matches.service.js'
@@ -8,12 +9,16 @@ function setup() {
 	const agent = new AgentService(db)
 	agent.onModuleInit()
 	const matches = new MatchesService(db)
-	const session = () =>
+	const session = () => {
+		const id = randomUUID()
 		db.run(
-			'INSERT INTO chat_sessions (claude_session_id, prompt_version_id) VALUES (?, ?)',
+			'INSERT INTO chat_sessions (id, claude_session_id, prompt_version_id) VALUES (?, ?, ?)',
+			id,
 			'x',
 			agent.getActive().id,
-		).lastInsertRowid
+		)
+		return id
+	}
 	return { db, agent, matches, session }
 }
 

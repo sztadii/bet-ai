@@ -1,7 +1,41 @@
+import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { Injectable, OnModuleDestroy } from '@nestjs/common'
+
+/** Czaty mają id w postaci UUID (a nie rosnących liczb), więc URL-e nie "puchną" po usuwaniu czatów. */
+const CHAT_SCHEMA = `
+CREATE TABLE IF NOT EXISTS chat_sessions (
+  id TEXT PRIMARY KEY,
+  claude_session_id TEXT NOT NULL,
+  started INTEGER NOT NULL DEFAULT 0,
+  model TEXT NOT NULL DEFAULT 'claude-opus-5-5',
+  prompt_version_id INTEGER NOT NULL REFERENCES prompt_versions(id),
+  match_id INTEGER REFERENCES matches(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS predictions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL UNIQUE REFERENCES chat_sessions(id) ON DELETE CASCADE,
+  match_id INTEGER NOT NULL REFERENCES matches(id),
+  prompt_version_id INTEGER NOT NULL REFERENCES prompt_versions(id),
+  pick TEXT,
+  score TEXT,
+  confidence INTEGER,
+  summary TEXT,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS prompt_versions (
@@ -23,36 +57,7 @@ CREATE TABLE IF NOT EXISTS matches (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS chat_sessions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  claude_session_id TEXT NOT NULL,
-  started INTEGER NOT NULL DEFAULT 0,
-  model TEXT NOT NULL DEFAULT 'claude-opus-5-5',
-  prompt_version_id INTEGER NOT NULL REFERENCES prompt_versions(id),
-  match_id INTEGER REFERENCES matches(id),
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS messages (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id INTEGER NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
-  role TEXT NOT NULL,
-  content TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS predictions (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  session_id INTEGER NOT NULL UNIQUE REFERENCES chat_sessions(id) ON DELETE CASCADE,
-  match_id INTEGER NOT NULL REFERENCES matches(id),
-  prompt_version_id INTEGER NOT NULL REFERENCES prompt_versions(id),
-  pick TEXT,
-  score TEXT,
-  confidence INTEGER,
-  summary TEXT,
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-`
+${CHAT_SCHEMA}`
 
 @Injectable()
 export class DbService implements OnModuleDestroy {
@@ -66,6 +71,7 @@ export class DbService implements OnModuleDestroy {
 		this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
 		this.db.exec(SCHEMA)
 		this.migrate()
+		this.migrateChatIdsToUuid()
 	}
 
 	/** Model był kiedyś częścią wersji promptu - teraz należy do sesji czatu. */
@@ -91,6 +97,60 @@ export class DbService implements OnModuleDestroy {
 		}
 		if (columns('prompt_versions').includes('model')) {
 			this.db.exec('ALTER TABLE prompt_versions DROP COLUMN model')
+		}
+	}
+
+	/**
+	 * Czaty miały liczbowe id (AUTOINCREMENT rosło bez końca, np. /chat/16 przy jednym czacie).
+	 * Przebudowujemy tabele z zachowaniem danych: każdy czat dostaje UUID, a wiadomości i predykcje
+	 * wskazują na nowe id.
+	 */
+	private migrateChatIdsToUuid() {
+		const idType = this.get<{ type: string }>(
+			"SELECT type FROM pragma_table_info('chat_sessions') WHERE name = 'id'",
+		)?.type
+		if (idType?.toUpperCase() !== 'INTEGER') return
+
+		// klucze obce wyłączamy poza transakcją (PRAGMA w transakcji nic nie robi)
+		this.db.exec('PRAGMA foreign_keys = OFF')
+		try {
+			this.transaction(() => {
+				this.db.exec(`
+          ALTER TABLE messages RENAME TO messages_old;
+          ALTER TABLE predictions RENAME TO predictions_old;
+          ALTER TABLE chat_sessions RENAME TO chat_sessions_old;
+          CREATE TEMP TABLE chat_id_map (old_id INTEGER PRIMARY KEY, new_id TEXT NOT NULL);`)
+				this.db.exec(CHAT_SCHEMA)
+
+				const addMapping = this.db.prepare(
+					'INSERT INTO chat_id_map (old_id, new_id) VALUES (?, ?)',
+				)
+				for (const { id } of this.all<{ id: number }>(
+					'SELECT id FROM chat_sessions_old ORDER BY id',
+				))
+					addMapping.run(id, randomUUID())
+
+				// kolejność wstawiania (ORDER BY) zachowuje kolejność tworzenia czatów (rowid)
+				this.db.exec(`
+          INSERT INTO chat_sessions (id, claude_session_id, started, model, prompt_version_id, match_id, created_at)
+            SELECT m.new_id, o.claude_session_id, o.started, o.model, o.prompt_version_id, o.match_id, o.created_at
+            FROM chat_sessions_old o JOIN chat_id_map m ON m.old_id = o.id ORDER BY o.id;
+          INSERT INTO messages (id, session_id, role, content, created_at)
+            SELECT o.id, m.new_id, o.role, o.content, o.created_at
+            FROM messages_old o JOIN chat_id_map m ON m.old_id = o.session_id ORDER BY o.id;
+          INSERT INTO predictions (id, session_id, match_id, prompt_version_id, pick, score, confidence, summary, updated_at)
+            SELECT o.id, m.new_id, o.match_id, o.prompt_version_id, o.pick, o.score, o.confidence, o.summary, o.updated_at
+            FROM predictions_old o JOIN chat_id_map m ON m.old_id = o.session_id ORDER BY o.id;
+          DROP TABLE messages_old;
+          DROP TABLE predictions_old;
+          DROP TABLE chat_sessions_old;
+          DROP TABLE chat_id_map;`)
+
+				if (this.all('PRAGMA foreign_key_check').length > 0)
+					throw new Error('Chat id migration left broken foreign keys')
+			})
+		} finally {
+			this.db.exec('PRAGMA foreign_keys = ON')
 		}
 	}
 

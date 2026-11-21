@@ -4,6 +4,7 @@ import {
 	ConflictException,
 	Injectable,
 	NotFoundException,
+	OnModuleDestroy,
 } from '@nestjs/common'
 import { AgentService, PromptVersion } from '../agent/agent.service.js'
 import { ClaudeService } from '../claude/claude.service.js'
@@ -15,9 +16,10 @@ import {
 import { DEFAULT_MODEL, isValidModel, MODELS } from '../claude/models.js'
 import { DbService, toIso } from '../db/db.service.js'
 import { MatchesService, PredictionDto } from '../matches/matches.service.js'
+import { ChatRun } from './chat-run.js'
 
 interface SessionRow {
-	id: number
+	id: string
 	claude_session_id: string
 	started: number
 	model: string
@@ -41,11 +43,13 @@ export interface MessageDto {
 }
 
 export interface ChatSummaryDto {
-	id: number
+	id: string
 	title: string
 	createdAt: string
 	/** po wysłaniu pierwszej wiadomości wersja promptu i model są zablokowane */
 	locked: boolean
+	/** agent właśnie odpowiada (do odpowiedzi można się podpiąć przez GET /chats/:id/stream) */
+	running: boolean
 	promptVersion: { id: number; version: number; model: string }
 	prediction: PredictionDto | null
 }
@@ -67,9 +71,9 @@ const toMessage = (m: MessageRow): MessageDto => ({
 })
 
 @Injectable()
-export class ChatService {
+export class ChatService implements OnModuleDestroy {
 	/** Sesje, w których właśnie trwa odpowiedź (jedno wywołanie claude na sesję naraz). */
-	private readonly busy = new Set<number>()
+	private readonly runs = new Map<string, ChatRun>()
 
 	constructor(
 		private readonly db: DbService,
@@ -87,18 +91,20 @@ export class ChatService {
 		const model = options.model ?? DEFAULT_MODEL
 		this.assertModel(model)
 
-		const id = this.db.run(
-			'INSERT INTO chat_sessions (claude_session_id, prompt_version_id, model) VALUES (?, ?, ?)',
+		const id = randomUUID()
+		this.db.run(
+			'INSERT INTO chat_sessions (id, claude_session_id, prompt_version_id, model) VALUES (?, ?, ?, ?)',
+			id,
 			randomUUID(),
 			version.id,
 			model,
-		).lastInsertRowid
+		)
 		return this.summary(this.session(id), version)
 	}
 
 	/** Wersję promptu i model można zmieniać tylko dopóki w czacie nie ma żadnej wiadomości. */
 	update(
-		id: number,
+		id: string,
 		patch: { promptVersionId?: number; model?: string },
 	): ChatSummaryDto {
 		const session = this.session(id)
@@ -126,11 +132,11 @@ export class ChatService {
 	list(): ChatSummaryDto[] {
 		const versions = new Map(this.agent.list().map((v) => [v.id, v]))
 		return this.db
-			.all<SessionRow>('SELECT * FROM chat_sessions ORDER BY id DESC')
+			.all<SessionRow>('SELECT * FROM chat_sessions ORDER BY rowid DESC')
 			.map((s) => this.summary(s, versions.get(s.prompt_version_id)!))
 	}
 
-	get(id: number): ChatDto {
+	get(id: string): ChatDto {
 		const session = this.session(id)
 		const messages = this.db
 			.all<MessageRow>(
@@ -148,9 +154,9 @@ export class ChatService {
 	 * Usuwa czat razem z wiadomościami i predykcją (kaskadowo w bazie). Mecz znika
 	 * z ostatnią predykcją, więc nie zostają puste wiersze w Matches ani statystykach.
 	 */
-	remove(id: number): void {
+	remove(id: string): void {
 		const session = this.session(id)
-		if (this.busy.has(id))
+		if (this.runs.has(id))
 			throw new ConflictException('The agent is still answering in this chat')
 
 		this.db.transaction(() => {
@@ -159,29 +165,54 @@ export class ChatService {
 		})
 	}
 
-	async *send(
-		id: number,
-		content: string,
-		signal: AbortSignal,
-	): AsyncGenerator<ChatStreamEvent> {
+	/**
+	 * Zapisuje wiadomość użytkownika i uruchamia agenta W TLE. Odpowiedź nie jest związana z połączeniem
+	 * HTTP: zamknięcie karty czy odświeżenie strony jej nie przerywa, a do trwającego biegu można się
+	 * podpiąć ponownie (`activeRun`). Błędy walidacji lecą od razu, jeszcze przed uruchomieniem agenta.
+	 */
+	start(id: string, content: string): ChatRun {
 		const text = content?.trim()
 		if (!text) throw new BadRequestException('Message cannot be empty')
 
 		const session = this.session(id)
 		const version = this.agent.get(session.prompt_version_id)
-		if (this.busy.has(id))
+		if (this.runs.has(id))
 			throw new BadRequestException('The agent is still answering in this chat')
 
-		this.busy.add(id)
-		try {
-			const userMessageId = this.db.run(
-				"INSERT INTO messages (session_id, role, content) VALUES (?, 'user', ?)",
-				id,
-				text,
-			).lastInsertRowid
+		const userMessageId = this.db.run(
+			"INSERT INTO messages (session_id, role, content) VALUES (?, 'user', ?)",
+			id,
+			text,
+		).lastInsertRowid
 
-			const filter = new StreamFilter()
-			let full = ''
+		const run = new ChatRun(id)
+		this.runs.set(id, run)
+		void this.execute(run, session, version, text, userMessageId)
+		return run
+	}
+
+	/** Trwająca odpowiedź agenta w tym czacie (albo `undefined`, gdy agent nie pracuje). */
+	activeRun(id: string): ChatRun | undefined {
+		this.session(id)
+		return this.runs.get(id)
+	}
+
+	onModuleDestroy() {
+		for (const run of this.runs.values()) run.abort.abort()
+	}
+
+	private async execute(
+		run: ChatRun,
+		session: SessionRow,
+		version: PromptVersion,
+		text: string,
+		userMessageId: number,
+	): Promise<void> {
+		const id = session.id
+		const filter = new StreamFilter()
+		let full = ''
+
+		try {
 			try {
 				for await (const event of this.claude.run({
 					prompt: text,
@@ -189,11 +220,11 @@ export class ChatService {
 					model: session.model,
 					claudeSessionId: session.claude_session_id,
 					resume: session.started === 1,
-					signal,
+					signal: run.abort.signal,
 				})) {
 					full += event.text
 					const safe = filter.push(event.text)
-					if (safe) yield { type: 'delta', text: safe }
+					if (safe) run.emit({ type: 'delta', text: safe })
 				}
 			} catch (error) {
 				// pierwsza wiadomość się nie powiodła - czat wraca do stanu "pusty" (można znów zmienić agenta),
@@ -206,12 +237,7 @@ export class ChatService {
 						id,
 					)
 				}
-				if (signal.aborted) return
-				yield {
-					type: 'error',
-					message: error instanceof Error ? error.message : String(error),
-				}
-				return
+				throw error
 			}
 
 			const { cleanText, result } = extractMatchResult(full)
@@ -228,17 +254,23 @@ export class ChatService {
 				'SELECT * FROM messages WHERE id = ?',
 				messageId,
 			)!
-			yield {
+			// bieg znika z mapy PRZED zdarzeniem "done", żeby `running` w podsumowaniu było już false
+			this.runs.delete(id)
+			run.emit({
 				type: 'done',
 				message: toMessage(message),
 				chat: this.summary(this.session(id), version),
-			}
-		} finally {
-			this.busy.delete(id)
+			})
+		} catch (error) {
+			this.runs.delete(id)
+			run.emit({
+				type: 'error',
+				message: error instanceof Error ? error.message : String(error),
+			})
 		}
 	}
 
-	private isLocked(sessionId: number): boolean {
+	private isLocked(sessionId: string): boolean {
 		return !!this.db.get(
 			'SELECT 1 FROM messages WHERE session_id = ? LIMIT 1',
 			sessionId,
@@ -253,7 +285,7 @@ export class ChatService {
 		}
 	}
 
-	private session(id: number): SessionRow {
+	private session(id: string): SessionRow {
 		const row = this.db.get<SessionRow>(
 			'SELECT * FROM chat_sessions WHERE id = ?',
 			id,
@@ -284,6 +316,7 @@ export class ChatService {
 			title,
 			createdAt: toIso(session.created_at),
 			locked: this.isLocked(session.id),
+			running: this.runs.has(session.id),
 			promptVersion: {
 				id: version.id,
 				version: version.version,

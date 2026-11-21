@@ -11,6 +11,7 @@ import {
 	input,
 	linkedSignal,
 	signal,
+	untracked,
 	viewChild,
 } from '@angular/core'
 import { Router, RouterLink } from '@angular/router'
@@ -19,7 +20,13 @@ import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
 import { ConfirmationService } from '../../confirmation/confirmation.service'
-import type { Chat, ChatSummary, Message, PromptVersion } from '../../models'
+import type {
+	Chat,
+	ChatStreamEvent,
+	ChatSummary,
+	Message,
+	PromptVersion,
+} from '../../models'
 import { predictionLabel, predictionParts } from '../../prediction'
 import { selectableItem } from '../../selectable-item'
 
@@ -71,7 +78,7 @@ import { selectableItem } from '../../selectable-item'
 			<section class="flex min-h-0 flex-col bg-card">
 				@if (chat.value(); as c) {
 					<div class="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 border-b px-6 py-2">
-						<h1 class="min-w-0 truncate text-[15px] font-semibold">{{ c.title }}</h1>
+						<h1 class="min-w-0 truncate text-[15px] font-semibold">{{ liveChat()?.title ?? c.title }}</h1>
 						<div class="ml-auto flex flex-wrap items-center gap-3">
 							@if (locked()) {
 								<span class="text-sm text-muted-foreground">
@@ -314,9 +321,7 @@ export class ChatPage {
 
 	/** parametr :id z URL (withComponentInputBinding) */
 	readonly id = input<string>()
-	protected readonly chatId = computed(() =>
-		this.id() ? Number(this.id()) : null,
-	)
+	protected readonly chatId = computed(() => this.id() ?? null)
 
 	protected readonly chats = httpResource<ChatSummary[]>(() => '/api/chats')
 	protected readonly versions = httpResource<PromptVersion[]>(
@@ -360,6 +365,14 @@ export class ChatPage {
 			this.sending.set(false)
 			this.error.set(null)
 			this.liveChat.set(null)
+		})
+
+		// po odświeżeniu strony agent może jeszcze pracować - podpinamy się pod jego odpowiedź
+		effect(() => {
+			const chat = this.chat.value()
+			if (!chat?.running || chat.id !== this.chatId()) return
+			if (untracked(() => this.sending())) return
+			void this.attach(chat.id)
 		})
 
 		// auto-scroll na dół
@@ -463,27 +476,57 @@ export class ChatPage {
 
 		const abort = new AbortController()
 		this.abort = abort
+		await this.consume(
+			chatId,
+			this.api.sendMessage(chatId, content, abort.signal),
+			abort,
+			content,
+		)
+	}
+
+	/** Pokazuje odpowiedź, którą agent pisze w tle (np. po odświeżeniu strony w trakcie jego pracy). */
+	private async attach(chatId: string) {
+		this.error.set(null)
+		this.streaming.set('')
+		this.sending.set(true)
+		const abort = new AbortController()
+		this.abort = abort
+		await this.consume(chatId, this.api.attach(chatId, abort.signal), abort)
+	}
+
+	/** Odbiera zdarzenia agenta (nowa wiadomość albo podpięcie po odświeżeniu). */
+	private async consume(
+		chatId: string,
+		events: AsyncGenerator<ChatStreamEvent>,
+		abort: AbortController,
+		sentContent?: string,
+	) {
+		let finished = false
 		try {
-			for await (const event of this.api.sendMessage(
-				chatId,
-				content,
-				abort.signal,
-			)) {
+			for await (const event of events) {
 				if (this.chatId() !== chatId) return // użytkownik przeszedł do innego czatu
-				if (event.type === 'delta')
+				if (event.type === 'delta') {
 					this.streaming.update((text) => text + event.text)
-				else if (event.type === 'error') {
+				} else if (event.type === 'error') {
+					finished = true
 					this.error.set(event.message)
 					this.streaming.set('')
 					// serwer cofa nieudaną pierwszą wiadomość - odtwarzamy stan i oddajemy tekst do ponowienia
-					if (!this.messages().some((m) => m.id > 0)) this.draft.set(content)
+					if (sentContent && !this.messages().some((m) => m.id > 0))
+						this.draft.set(sentContent)
 					this.chat.reload()
 				} else {
+					finished = true
 					this.messages.update((list) => [...list, event.message])
 					this.liveChat.set(event.chat)
 					this.streaming.set('')
 					this.chats.reload()
 				}
+			}
+			// strumień skończył się bez wyniku (np. agent zdążył skończyć przed podpięciem) - bierzemy stan z serwera
+			if (!finished && this.chatId() === chatId) {
+				this.chat.reload()
+				this.chats.reload()
 			}
 		} catch (e) {
 			if (!abort.signal.aborted)

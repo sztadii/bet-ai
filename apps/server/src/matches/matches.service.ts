@@ -8,7 +8,7 @@ import { DbService, toIso } from '../db/db.service.js'
 
 export interface PredictionDto {
 	id: number
-	sessionId: number
+	sessionId: string
 	matchId: number
 	promptVersion: { id: number; version: number; model: string }
 	pick: string | null
@@ -38,7 +38,7 @@ export interface VersionStats {
 
 interface PredictionRow {
 	id: number
-	session_id: number
+	session_id: string
 	match_id: number
 	prompt_version_id: number
 	version: number
@@ -165,7 +165,7 @@ export class MatchesService {
 		)
 	}
 
-	getPrediction(sessionId: number): PredictionDto | null {
+	getPrediction(sessionId: string): PredictionDto | null {
 		const row = this.db.get<PredictionRow>(
 			`${PREDICTION_SELECT} WHERE p.session_id = ?`,
 			sessionId,
@@ -178,7 +178,7 @@ export class MatchesService {
 	 * a predykcja jest jedna na sesję - kolejne odpowiedzi ją nadpisują.
 	 */
 	recordResult(
-		sessionId: number,
+		sessionId: string,
 		promptVersionId: number,
 		result: MatchResult,
 	): PredictionDto {

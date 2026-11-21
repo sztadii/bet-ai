@@ -28,7 +28,7 @@ export interface VersionRef {
 
 export interface Prediction {
 	id: number
-	sessionId: number
+	sessionId: string
 	matchId: number
 	promptVersion: VersionRef
 	pick: Pick | null
@@ -64,11 +64,13 @@ export interface Message {
 }
 
 export interface ChatSummary {
-	id: number
+	id: string
 	title: string
 	createdAt: string
 	/** po wysłaniu pierwszej wiadomości wersja promptu i model są zablokowane */
 	locked: boolean
+	/** agent właśnie odpowiada - po odświeżeniu strony można się podpiąć pod jego odpowiedź */
+	running: boolean
 	promptVersion: VersionRef
 	prediction: Prediction | null
 }
