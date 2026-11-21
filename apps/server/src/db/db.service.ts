@@ -1,7 +1,7 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import { mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { Injectable, OnModuleDestroy } from '@nestjs/common'
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS prompt_versions (
@@ -52,77 +52,87 @@ CREATE TABLE IF NOT EXISTS predictions (
   summary TEXT,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-`;
+`
 
 @Injectable()
 export class DbService implements OnModuleDestroy {
-  readonly db: DatabaseSync;
+	readonly db: DatabaseSync
 
-  constructor() {
-    const configured = process.env.DB_PATH ?? '../../data/bet-ai.sqlite';
-    const path = configured === ':memory:' ? configured : resolve(configured);
-    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
-    this.db = new DatabaseSync(path);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-    this.db.exec(SCHEMA);
-    this.migrate();
-  }
+	constructor() {
+		const configured = process.env.DB_PATH ?? '../../data/bet-ai.sqlite'
+		const path = configured === ':memory:' ? configured : resolve(configured)
+		if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+		this.db = new DatabaseSync(path)
+		this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+		this.db.exec(SCHEMA)
+		this.migrate()
+	}
 
-  /** Model był kiedyś częścią wersji promptu - teraz należy do sesji czatu. */
-  private migrate() {
-    const columns = (table: string) =>
-      this.all<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).map((c) => c.name);
+	/** Model był kiedyś częścią wersji promptu - teraz należy do sesji czatu. */
+	private migrate() {
+		const columns = (table: string) =>
+			this.all<{ name: string }>(
+				`SELECT name FROM pragma_table_info('${table}')`,
+			).map((c) => c.name)
 
-    if (!columns('chat_sessions').includes('model')) {
-      this.db.exec("ALTER TABLE chat_sessions ADD COLUMN model TEXT NOT NULL DEFAULT 'claude-opus-5-5'");
-      if (columns('prompt_versions').includes('model')) {
-        this.db.exec(`UPDATE chat_sessions SET model = COALESCE((
+		if (!columns('chat_sessions').includes('model')) {
+			this.db.exec(
+				"ALTER TABLE chat_sessions ADD COLUMN model TEXT NOT NULL DEFAULT 'claude-opus-5-5'",
+			)
+			if (columns('prompt_versions').includes('model')) {
+				this.db.exec(`UPDATE chat_sessions SET model = COALESCE((
           SELECT CASE v.model
             WHEN 'sonnet' THEN 'claude-sonnet-5-5'
             WHEN 'haiku' THEN 'claude-haiku-5-5'
             WHEN 'opus' THEN 'claude-opus-5-5'
             ELSE v.model END
-          FROM prompt_versions v WHERE v.id = chat_sessions.prompt_version_id), 'claude-opus-5-5')`);
-      }
-    }
-    if (columns('prompt_versions').includes('model')) {
-      this.db.exec('ALTER TABLE prompt_versions DROP COLUMN model');
-    }
-  }
+          FROM prompt_versions v WHERE v.id = chat_sessions.prompt_version_id), 'claude-opus-5-5')`)
+			}
+		}
+		if (columns('prompt_versions').includes('model')) {
+			this.db.exec('ALTER TABLE prompt_versions DROP COLUMN model')
+		}
+	}
 
-  all<T>(sql: string, ...params: SqlParam[]): T[] {
-    return this.db.prepare(sql).all(...params) as T[];
-  }
+	all<T>(sql: string, ...params: SqlParam[]): T[] {
+		return this.db.prepare(sql).all(...params) as T[]
+	}
 
-  get<T>(sql: string, ...params: SqlParam[]): T | undefined {
-    return this.db.prepare(sql).get(...params) as T | undefined;
-  }
+	get<T>(sql: string, ...params: SqlParam[]): T | undefined {
+		return this.db.prepare(sql).get(...params) as T | undefined
+	}
 
-  run(sql: string, ...params: SqlParam[]): { lastInsertRowid: number; changes: number } {
-    const r = this.db.prepare(sql).run(...params);
-    return { lastInsertRowid: Number(r.lastInsertRowid), changes: Number(r.changes) };
-  }
+	run(
+		sql: string,
+		...params: SqlParam[]
+	): { lastInsertRowid: number; changes: number } {
+		const r = this.db.prepare(sql).run(...params)
+		return {
+			lastInsertRowid: Number(r.lastInsertRowid),
+			changes: Number(r.changes),
+		}
+	}
 
-  transaction<T>(fn: () => T): T {
-    this.db.exec('BEGIN');
-    try {
-      const result = fn();
-      this.db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
-  }
+	transaction<T>(fn: () => T): T {
+		this.db.exec('BEGIN')
+		try {
+			const result = fn()
+			this.db.exec('COMMIT')
+			return result
+		} catch (error) {
+			this.db.exec('ROLLBACK')
+			throw error
+		}
+	}
 
-  onModuleDestroy() {
-    this.db.close();
-  }
+	onModuleDestroy() {
+		this.db.close()
+	}
 }
 
-export type SqlParam = string | number | null;
+export type SqlParam = string | number | null
 
 /** SQLite zwraca czas UTC bez strefy ("2026-01-01 12:00:00") - zamieniamy na ISO. */
 export function toIso(sqliteTime: string): string {
-  return `${sqliteTime.replace(' ', 'T')}Z`;
+	return `${sqliteTime.replace(' ', 'T')}Z`
 }

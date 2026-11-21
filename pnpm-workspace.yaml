@@ -2,7 +2,7 @@ packages:
   - apps/*
 
 onlyBuiltDependencies:
-  - '@parcel/watcher'
+  - "@parcel/watcher"
   - esbuild
   - lmdb
   - msgpackr-extract

@@ -1,56 +1,85 @@
-import { buildMatchKey, extractMatchResult, StreamFilter } from './match-result.js';
+import {
+	buildMatchKey,
+	extractMatchResult,
+	StreamFilter,
+} from './match-result.js'
 
-const block = (json: object) => `<match_result>${JSON.stringify(json)}</match_result>`;
+const block = (json: object) =>
+	`<match_result>${JSON.stringify(json)}</match_result>`
 
 describe('extractMatchResult', () => {
-  it('wyciąga wynik i czyści tekst', () => {
-    const text = `Typuję gospodarzy.\n\n${block({ home: 'Arsenal', away: 'Chelsea', kickoffDate: '2026-11-22', pick: '1', score: '2:1', confidence: 65, summary: 'Forma.' })}`;
-    const { cleanText, result } = extractMatchResult(text);
-    expect(cleanText).toBe('Typuję gospodarzy.');
-    expect(result).toMatchObject({ home: 'Arsenal', away: 'Chelsea', pick: '1', confidence: 65, kickoffDate: '2026-11-22' });
-  });
+	it('wyciąga wynik i czyści tekst', () => {
+		const text = `Typuję gospodarzy.\n\n${block({ home: 'Arsenal', away: 'Chelsea', kickoffDate: '2026-11-22', pick: '1', score: '2:1', confidence: 65, summary: 'Forma.' })}`
+		const { cleanText, result } = extractMatchResult(text)
+		expect(cleanText).toBe('Typuję gospodarzy.')
+		expect(result).toMatchObject({
+			home: 'Arsenal',
+			away: 'Chelsea',
+			pick: '1',
+			confidence: 65,
+			kickoffDate: '2026-11-22',
+		})
+	})
 
-  it('bierze ostatni blok, gdy agent zmienił zdanie', () => {
-    const text = `${block({ home: 'A', away: 'B', pick: '1' })} ... ${block({ home: 'A', away: 'B', pick: 'X' })}`;
-    expect(extractMatchResult(text).result?.pick).toBe('X');
-  });
+	it('bierze ostatni blok, gdy agent zmienił zdanie', () => {
+		const text = `${block({ home: 'A', away: 'B', pick: '1' })} ... ${block({ home: 'A', away: 'B', pick: 'X' })}`
+		expect(extractMatchResult(text).result?.pick).toBe('X')
+	})
 
-  it('ignoruje niepoprawny JSON, brak drużyn i normalizuje pola', () => {
-    expect(extractMatchResult('<match_result>{nie json}</match_result>').result).toBeNull();
-    expect(extractMatchResult(block({ home: 'A' })).result).toBeNull();
-    const { result } = extractMatchResult(block({ home: 'A', away: 'B', pick: 'z', confidence: 250, kickoffDate: 'jutro' }));
-    expect(result).toMatchObject({ pick: null, confidence: 100, kickoffDate: null });
-  });
+	it('ignoruje niepoprawny JSON, brak drużyn i normalizuje pola', () => {
+		expect(
+			extractMatchResult('<match_result>{nie json}</match_result>').result,
+		).toBeNull()
+		expect(extractMatchResult(block({ home: 'A' })).result).toBeNull()
+		const { result } = extractMatchResult(
+			block({
+				home: 'A',
+				away: 'B',
+				pick: 'z',
+				confidence: 250,
+				kickoffDate: 'jutro',
+			}),
+		)
+		expect(result).toMatchObject({
+			pick: null,
+			confidence: 100,
+			kickoffDate: null,
+		})
+	})
 
-  it('usuwa niedomknięty blok', () => {
-    expect(extractMatchResult('Tekst <match_result>{"home":').cleanText).toBe('Tekst');
-  });
-});
+	it('usuwa niedomknięty blok', () => {
+		expect(extractMatchResult('Tekst <match_result>{"home":').cleanText).toBe(
+			'Tekst',
+		)
+	})
+})
 
 describe('StreamFilter', () => {
-  const run = (chunks: string[]) => {
-    const filter = new StreamFilter();
-    return chunks.map((c) => filter.push(c)).join('');
-  };
+	const run = (chunks: string[]) => {
+		const filter = new StreamFilter()
+		return chunks.map((c) => filter.push(c)).join('')
+	}
 
-  it('przepuszcza zwykły tekst', () => {
-    expect(run(['Cześć', ' świecie <3'])).toBe('Cześć świecie <3');
-  });
+	it('przepuszcza zwykły tekst', () => {
+		expect(run(['Cześć', ' świecie <3'])).toBe('Cześć świecie <3')
+	})
 
-  it('ucina blok, nawet gdy tag przychodzi w kawałkach', () => {
-    expect(run(['Wynik 2:1.\n\n<match', '_result>{"home":"A"}', '</match_result>'])).toBe('Wynik 2:1.\n\n');
-    expect(run(['abc <', 'match_res', 'ult>{}</match_result>'])).toBe('abc ');
-  });
+	it('ucina blok, nawet gdy tag przychodzi w kawałkach', () => {
+		expect(
+			run(['Wynik 2:1.\n\n<match', '_result>{"home":"A"}', '</match_result>']),
+		).toBe('Wynik 2:1.\n\n')
+		expect(run(['abc <', 'match_res', 'ult>{}</match_result>'])).toBe('abc ')
+	})
 
-  it('wypuszcza wstrzymany fragment, gdy to nie był tag', () => {
-    expect(run(['a <mat', 'ch point'])).toBe('a <match point');
-  });
-});
+	it('wypuszcza wstrzymany fragment, gdy to nie był tag', () => {
+		expect(run(['a <mat', 'ch point'])).toBe('a <match point')
+	})
+})
 
 describe('buildMatchKey', () => {
-  it('ignoruje wielkość liter, diakrytyki i znaki specjalne', () => {
-    expect(buildMatchKey('Atlético Madrid', 'FC  Barcelona', '2026-01-01')).toBe(
-      buildMatchKey('atletico madrid', 'fc barcelona', '2026-01-01'),
-    );
-  });
-});
+	it('ignoruje wielkość liter, diakrytyki i znaki specjalne', () => {
+		expect(
+			buildMatchKey('Atlético Madrid', 'FC  Barcelona', '2026-01-01'),
+		).toBe(buildMatchKey('atletico madrid', 'fc barcelona', '2026-01-01'))
+	})
+})

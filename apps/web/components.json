@@ -1,1 +1,5 @@
-{ "componentsPath": "src/app/ui", "style": "vega", "importAlias": "@spartan-ng/helm" }
+{
+	"componentsPath": "src/app/ui",
+	"style": "vega",
+	"importAlias": "@spartan-ng/helm"
+}
