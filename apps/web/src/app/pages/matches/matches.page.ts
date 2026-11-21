@@ -2,22 +2,14 @@ import { DatePipe } from '@angular/common'
 import { httpResource } from '@angular/common/http'
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core'
 import { RouterLink } from '@angular/router'
-import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmCardImports } from '@spartan-ng/helm/card'
-import { HlmTableImports } from '@spartan-ng/helm/table'
 import { ApiService } from '../../api.service'
 import type { Match, Pick, Prediction, VersionStats } from '../../models'
 
 @Component({
 	selector: 'app-matches-page',
 	changeDetection: ChangeDetectionStrategy.OnPush,
-	imports: [
-		DatePipe,
-		RouterLink,
-		HlmButtonImports,
-		HlmCardImports,
-		HlmTableImports,
-	],
+	imports: [DatePipe, RouterLink, HlmCardImports],
 	template: `
 		<div class="h-full overflow-y-auto">
 			<div class="mx-auto flex max-w-5xl flex-col gap-8 px-6 py-8">
@@ -83,84 +75,77 @@ import type { Match, Pick, Prediction, VersionStats } from '../../models'
 								</div>
 							</div>
 
-							<div class="border-t px-2 py-1">
-								<div hlmTableContainer>
-									<table hlmTable class="table-fixed">
-										<colgroup>
-											<col class="w-44" />
-											<col class="w-20" />
-											<col class="w-20" />
-											<col class="w-32" />
-											<col />
-											<col class="w-28" />
-											<col class="w-20" />
-										</colgroup>
-										<thead hlmTHead>
-											<tr hlmTr class="hover:bg-transparent">
-												<th hlmTh class="h-9 px-3 text-xs text-muted-foreground">Prompt</th>
-												<th hlmTh class="h-9 px-3 text-xs text-muted-foreground">Typ</th>
-												<th hlmTh class="h-9 px-3 text-xs text-muted-foreground">Wynik</th>
-												<th hlmTh class="h-9 px-3 text-xs text-muted-foreground">Pewność</th>
-												<th hlmTh class="h-9 px-3 text-xs text-muted-foreground">Uzasadnienie</th>
-												<th hlmTh class="h-9 px-3 text-xs text-muted-foreground">Zaktualizowano</th>
-												<th hlmTh class="h-9 px-3"></th>
-											</tr>
-										</thead>
-										<tbody hlmTBody>
-											@for (p of m.predictions; track p.id) {
-												<tr hlmTr class="border-border/60">
-													<td hlmTd class="px-3 py-3">
-														v{{ p.promptVersion.version }} · {{ api.modelLabel(p.promptVersion.model) }}
-													</td>
-													<td hlmTd class="px-3 py-3">
-														<span [class]="pickClass(m, p)" [attr.title]="pickTitle(m, p)">
-															{{ p.pick ?? '?' }}
-														</span>
-														@if (m.actualOutcome) {
-															<span
-																class="ml-1.5 text-xs font-semibold"
-																[class]="p.pick === m.actualOutcome ? 'text-success' : 'text-destructive'"
-																aria-hidden="true"
-															>
-																{{ p.pick === m.actualOutcome ? '✓' : '✗' }}
-															</span>
-														}
-													</td>
-													<td hlmTd class="px-3 py-3 tabular-nums">{{ p.score ?? '–' }}</td>
-													<td hlmTd class="px-3 py-3">
-														@if (p.confidence !== null) {
-															<div class="flex items-center gap-2">
-																<span class="w-9 tabular-nums">{{ p.confidence }}%</span>
-																<div class="h-1 w-12 overflow-hidden rounded-full bg-muted">
-																	<div
-																		class="h-full rounded-full bg-primary/70"
-																		[style.width.%]="p.confidence"
-																	></div>
-																</div>
-															</div>
-														} @else {
-															–
-														}
-													</td>
-													<td
-														hlmTd
-														class="px-3 py-3 text-xs leading-relaxed whitespace-normal text-muted-foreground"
-													>
-														{{ p.summary }}
-													</td>
-													<td hlmTd class="px-3 py-3 text-xs text-muted-foreground tabular-nums">
-														{{ p.updatedAt | date: 'dd.MM HH:mm' }}
-													</td>
-													<td hlmTd class="px-3 py-3 text-right">
-														<a hlmBtn variant="ghost" size="sm" [routerLink]="['/chat', p.sessionId]">
-															Czat →
-														</a>
-													</td>
-												</tr>
-											}
-										</tbody>
-									</table>
+							<div class="border-t">
+								<div
+									class="grid grid-cols-[9rem_4.5rem_4rem_8rem_minmax(0,1fr)_1rem] items-center gap-4 px-5 py-2 text-xs font-medium text-muted-foreground"
+								>
+									<span>Prompt</span>
+									<span>Typ</span>
+									<span>Wynik</span>
+									<span>Pewność</span>
+									<span>Uzasadnienie</span>
+									<span></span>
 								</div>
+								<ul class="divide-y divide-border/60 border-t border-border/60">
+									@for (p of m.predictions; track p.id) {
+										<li>
+											<a
+												[routerLink]="['/chat', p.sessionId]"
+												class="group grid grid-cols-[9rem_4.5rem_4rem_8rem_minmax(0,1fr)_1rem] items-center gap-4 px-5 py-3 text-sm transition-colors hover:bg-muted/50"
+											>
+												<span>
+													v{{ p.promptVersion.version }} · {{ api.modelLabel(p.promptVersion.model) }}
+												</span>
+												<span class="flex items-center gap-1.5">
+													<span [class]="pickClass(m, p)" [attr.title]="pickTitle(m, p)">
+														{{ p.pick ?? '?' }}
+													</span>
+													@if (m.actualOutcome) {
+														<span
+															class="text-xs font-semibold"
+															[class]="p.pick === m.actualOutcome ? 'text-success' : 'text-destructive'"
+															aria-hidden="true"
+														>
+															{{ p.pick === m.actualOutcome ? '✓' : '✗' }}
+														</span>
+													}
+												</span>
+												<span class="font-medium tabular-nums">{{ p.score ?? '–' }}</span>
+												@if (p.confidence !== null) {
+													<span class="flex items-center gap-2">
+														<span class="w-9 tabular-nums">{{ p.confidence }}%</span>
+														<span class="h-1 w-12 overflow-hidden rounded-full bg-muted">
+															<span
+																class="block h-full rounded-full bg-primary/70"
+																[style.width.%]="p.confidence"
+															></span>
+														</span>
+													</span>
+												} @else {
+													<span class="text-muted-foreground">–</span>
+												}
+												<span
+													class="line-clamp-2 text-xs leading-relaxed text-muted-foreground"
+													[attr.title]="p.summary"
+												>
+													{{ p.summary }}
+												</span>
+												<svg
+													viewBox="0 0 24 24"
+													class="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+													fill="none"
+													stroke="currentColor"
+													stroke-width="2"
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													aria-hidden="true"
+												>
+													<path d="m9 18 6-6-6-6" />
+												</svg>
+											</a>
+										</li>
+									}
+								</ul>
 							</div>
 						</article>
 					} @empty {

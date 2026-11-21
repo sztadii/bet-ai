@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common'
+import { NgTemplateOutlet } from '@angular/common'
 import { httpResource } from '@angular/common/http'
 import {
 	ChangeDetectionStrategy,
@@ -18,14 +18,15 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge'
 import { HlmButtonImports } from '@spartan-ng/helm/button'
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
 import { ApiService } from '../../api.service'
+import { ConfirmationService } from '../../confirmation/confirmation.service'
 import type { Chat, ChatSummary, Message, PromptVersion } from '../../models'
+import { predictionLabel } from '../../prediction'
 
 @Component({
 	selector: 'app-chat-page',
 	changeDetection: ChangeDetectionStrategy.OnPush,
 	imports: [
 		RouterLink,
-		DatePipe,
 		NgTemplateOutlet,
 		HlmButtonImports,
 		HlmBadgeImports,
@@ -40,32 +41,26 @@ import type { Chat, ChatSummary, Message, PromptVersion } from '../../models'
 					Nowy czat
 				</button>
 
-				<ul class="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
+				<ul class="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1">
 					@for (c of chats.value() ?? []; track c.id) {
 						<li>
 							<a
 								[routerLink]="['/chat', c.id]"
-								class="block rounded-lg px-3 py-2.5 text-sm transition-colors"
+								class="flex flex-col items-start gap-1.5 rounded-lg border px-3 py-2.5 text-sm transition-colors"
 								[class]="
-									c.id === chatId() ? 'bg-card shadow-xs ring-1 ring-border' : 'hover:bg-muted'
+									c.id === chatId()
+										? 'border-primary/40 bg-card shadow-xs'
+										: 'border-border/70 bg-card/50 hover:border-border hover:bg-card'
 								"
 							>
-								<div class="flex items-center gap-2">
-									<span class="min-w-0 flex-1 truncate font-medium">{{ c.title }}</span>
-									@if (c.prediction?.pick; as pick) {
-										<span
-											class="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary tabular-nums"
-										>
-											{{ pick }} · {{ c.prediction?.confidence ?? '?' }}%
-										</span>
-									}
-								</div>
-								<div class="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-									<span class="truncate">
-										v{{ c.promptVersion.version }} · {{ api.modelLabel(c.promptVersion.model) }}
+								<span class="w-full truncate font-medium">{{ c.title }}</span>
+								@if (predictionLabel(c.prediction); as label) {
+									<span
+										class="rounded-md bg-primary/10 px-2.5 py-1 text-base font-semibold text-primary tabular-nums"
+									>
+										{{ label }}
 									</span>
-									<span class="shrink-0 tabular-nums">{{ c.createdAt | date: 'dd.MM HH:mm' }}</span>
-								</div>
+								}
 							</a>
 						</li>
 					} @empty {
@@ -110,50 +105,33 @@ import type { Chat, ChatSummary, Message, PromptVersion } from '../../models'
 								</label>
 								<span class="text-xs text-muted-foreground">Zablokuje się po pierwszej wiadomości</span>
 							}
-							@if (prediction(); as p) {
-								<span hlmBadge class="tabular-nums">
-									Typ {{ p.pick ?? '?' }}{{ p.score ? ' (' + p.score + ')' : '' }} · {{ p.confidence ?? '?' }}%
-								</span>
-							}
-							@if (confirmingDelete()) {
-								<span class="flex items-center gap-1.5 text-xs text-muted-foreground">
-									Usunąć czat{{ prediction() ? ' wraz z typem meczu' : '' }}?
-									<button hlmBtn variant="destructive" size="sm" [disabled]="deleting()" (click)="deleteChat()">
-										Usuń
-									</button>
-									<button hlmBtn variant="ghost" size="sm" (click)="confirmingDelete.set(false)">
-										Anuluj
-									</button>
-								</span>
-							} @else {
-								<button
-									hlmBtn
-									variant="ghost"
-									size="icon-sm"
-									class="text-muted-foreground hover:text-destructive"
-									title="Usuń czat"
-									aria-label="Usuń czat"
-									[disabled]="sending()"
-									(click)="confirmingDelete.set(true)"
+							<button
+								hlmBtn
+								variant="ghost"
+								size="icon-sm"
+								class="text-muted-foreground hover:text-destructive"
+								title="Usuń czat"
+								aria-label="Usuń czat"
+								[disabled]="sending() || deleting()"
+								(click)="deleteChat()"
+							>
+								<svg
+									viewBox="0 0 24 24"
+									class="size-4"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+									aria-hidden="true"
 								>
-									<svg
-										viewBox="0 0 24 24"
-										class="size-4"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										aria-hidden="true"
-									>
-										<path d="M3 6h18" />
-										<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-										<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-										<path d="M10 11v6" />
-										<path d="M14 11v6" />
-									</svg>
-								</button>
-							}
+									<path d="M3 6h18" />
+									<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+									<path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+									<path d="M10 11v6" />
+									<path d="M14 11v6" />
+								</svg>
+							</button>
 						</div>
 					</div>
 
@@ -310,6 +288,7 @@ import type { Chat, ChatSummary, Message, PromptVersion } from '../../models'
 export class ChatPage {
 	protected readonly api = inject(ApiService)
 	private readonly router = inject(Router)
+	private readonly confirmation = inject(ConfirmationService)
 
 	protected readonly selectClass =
 		'h-8 cursor-pointer rounded-md border border-input bg-card px-2 text-sm text-foreground outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -346,7 +325,6 @@ export class ChatPage {
 	protected readonly streaming = signal('')
 	protected readonly sending = signal(false)
 	protected readonly error = signal<string | null>(null)
-	protected readonly confirmingDelete = signal(false)
 	protected readonly deleting = signal(false)
 
 	private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller')
@@ -362,7 +340,6 @@ export class ChatPage {
 			this.streaming.set('')
 			this.sending.set(false)
 			this.error.set(null)
-			this.confirmingDelete.set(false)
 			this.liveChat.set(null)
 		})
 
@@ -377,6 +354,8 @@ export class ChatPage {
 				})
 		})
 	}
+
+	protected readonly predictionLabel = predictionLabel
 
 	protected async changeAgent(patch: {
 		promptVersionId?: number
@@ -396,12 +375,25 @@ export class ChatPage {
 	protected async deleteChat() {
 		const chatId = this.chatId()
 		if (!chatId || this.deleting()) return
+
+		// tytuł czatu to nazwa meczu, gdy agent wydał już werdykt
+		const summary = this.liveChat() ?? this.chat.value()
+		const p = summary?.prediction
+		const confirmed = await this.confirmation.confirm({
+			title: p ? `Usunąć czat „${summary?.title}”?` : 'Usunąć ten czat?',
+			description: p
+				? `Zniknie też typ meczu: ${this.predictionLabel(p) ?? '?'}. Nie można tego cofnąć.`
+				: 'Nie można tego cofnąć.',
+			confirmLabel: 'Usuń czat',
+			destructive: true,
+		})
+		if (!confirmed) return
+
 		this.deleting.set(true)
 		try {
 			await this.api.deleteChat(chatId)
 		} catch (e) {
 			this.error.set(e instanceof Error ? e.message : String(e))
-			this.confirmingDelete.set(false)
 			return
 		} finally {
 			this.deleting.set(false)
