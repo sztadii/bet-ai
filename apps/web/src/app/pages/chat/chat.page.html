@@ -74,38 +74,43 @@
 								<path d="M12 8h.01" />
 							</svg>
 						</span>
-							<label class="{{ pillClass }} {{ pillInteractiveClass }}">
+						<hlm-select
+							[value]="c.promptVersion.id"
+							[itemToString]="promptLabel"
+							(valueChange)="setPrompt($event)"
+						>
+							<hlm-select-trigger class="border-border bg-card font-medium data-[size=default]:h-10 gap-2.5 rounded-lg ps-3.5 pe-3 hover:border-primary/50">
 								<svg viewBox="0 0 24 24" class="size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z" /><path d="M14 2v6h6" /></svg>
 								<span class="text-muted-foreground">Prompt</span>
-								<select
-									class="{{ selectClass }}"
-									(change)="changeAgent({ promptVersionId: +$any($event.target).value })"
-								>
-									@for (v of versions.value() ?? []; track v.id) {
-										<option [value]="v.id" [selected]="v.id === c.promptVersion.id">
-											v{{ v.version }}{{ v.isActive ? ' (active)' : '' }}
-										</option>
-									}
-								</select>
-								<svg viewBox="0 0 24 24" class="pointer-events-none absolute right-2.5 size-3.5 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-							</label>
-							<label class="{{ pillClass }} {{ pillInteractiveClass }}">
+								<hlm-select-value class="font-semibold" />
+							</hlm-select-trigger>
+							<hlm-select-content *hlmSelectPortal class="rounded-lg">
+								@for (v of versions.value() ?? []; track v.id) {
+									<hlm-select-item [value]="v.id">v{{ v.version }}{{ v.isActive ? ' (active)' : '' }}</hlm-select-item>
+								}
+							</hlm-select-content>
+						</hlm-select>
+						<hlm-select
+							[value]="c.promptVersion.model"
+							[itemToString]="modelLabel"
+							(valueChange)="setModel($event)"
+						>
+							<hlm-select-trigger class="border-border bg-card font-medium data-[size=default]:h-10 gap-2.5 rounded-lg ps-3.5 pe-3 hover:border-primary/50">
 								<svg viewBox="0 0 24 24" class="size-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="16" x="4" y="4" rx="2" /><rect width="6" height="6" x="9" y="9" /><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2" /></svg>
 								<span class="text-muted-foreground">Model</span>
-								<select class="{{ selectClass }}" (change)="changeAgent({ model: $any($event.target).value })">
-									@for (m of api.info.value()?.models ?? []; track m.id) {
-										<option [value]="m.id" [selected]="m.id === c.promptVersion.model">
-											{{ m.label }}
-										</option>
-									}
-								</select>
-								<svg viewBox="0 0 24 24" class="pointer-events-none absolute right-2.5 size-3.5 text-muted-foreground" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-							</label>
+								<hlm-select-value class="font-semibold" />
+							</hlm-select-trigger>
+							<hlm-select-content *hlmSelectPortal class="rounded-lg">
+								@for (m of api.info.value()?.models ?? []; track m.id) {
+									<hlm-select-item [value]="m.id">{{ m.label }}</hlm-select-item>
+								}
+							</hlm-select-content>
+						</hlm-select>
 					}
 					<button
 						hlmBtn
 						variant="destructive"
-						class="h-10 rounded-xl px-4 shadow-sm"
+						class="h-10 rounded-lg px-4 shadow-sm"
 						[disabled]="sending() || deleting()"
 						(click)="deleteChat()"
 					>

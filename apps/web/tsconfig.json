@@ -18,7 +18,8 @@
 			"@spartan-ng/helm/alert-dialog": [
 				"./src/app/ui/alert-dialog/src/index.ts"
 			],
-			"@spartan-ng/helm/tooltip": ["./src/app/ui/tooltip/src/index.ts"]
+			"@spartan-ng/helm/tooltip": ["./src/app/ui/tooltip/src/index.ts"],
+			"@spartan-ng/helm/select": ["./src/app/ui/select/src/index.ts"]
 		}
 	},
 	"angularCompilerOptions": {

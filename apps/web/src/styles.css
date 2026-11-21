@@ -73,6 +73,10 @@
 	h3 {
 		@apply tracking-tight;
 	}
+	/* `hlm-select-trigger` only wraps the real <button>; classes passed to it style the button (through the input), so the host itself must not render a box. */
+	hlm-select-trigger {
+		display: contents;
+	}
 	/* Tailwind 4 resets the button cursor to the default - we restore the pointer. */
 	button:not(:disabled),
 	[role='button']:not(:disabled),

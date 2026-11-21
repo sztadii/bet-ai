@@ -16,6 +16,7 @@ import {
 } from '@angular/core'
 import { Router, RouterLink } from '@angular/router'
 import { HlmButtonImports } from '@spartan-ng/helm/button'
+import { HlmSelectImports } from '@spartan-ng/helm/select'
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea'
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip'
 import { ApiService } from '../../api.service'
@@ -40,6 +41,7 @@ import { selectableItem } from '../../selectable-item'
 		MarkdownPipe,
 		NgTemplateOutlet,
 		HlmButtonImports,
+		HlmSelectImports,
 		HlmTextareaImports,
 		HlmTooltipImports,
 	],
@@ -52,11 +54,7 @@ export class ChatPage {
 
 	/** Prompt/model pills in the header: white tiles with an icon and a label, same height as the Delete button. */
 	protected readonly pillClass =
-		'relative inline-flex h-10 items-center gap-2.5 rounded-xl border bg-card px-3.5 text-sm font-medium shadow-xs'
-	protected readonly pillInteractiveClass =
-		'cursor-pointer transition-colors hover:border-primary/50 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50'
-	protected readonly selectClass =
-		'cursor-pointer appearance-none bg-transparent pr-5 font-semibold text-foreground outline-none'
+		'relative inline-flex h-10 items-center gap-2.5 rounded-lg border bg-card px-3.5 text-sm font-medium shadow-xs'
 
 	/** the :id URL parameter (withComponentInputBinding) */
 	readonly id = input<string>()
@@ -170,6 +168,22 @@ export class ChatPage {
 		} catch {
 			// clipboard unavailable (e.g. no permission) - do nothing
 		}
+	}
+
+	/** The text shown in the Prompt select for a version id. */
+	protected readonly promptLabel = (id: number): string => {
+		const v = this.versions.value()?.find((x) => x.id === id)
+		return v ? `v${v.version}${v.isActive ? ' (active)' : ''}` : ''
+	}
+	/** The text shown in the Model select for a model id. */
+	protected readonly modelLabel = (id: string): string =>
+		this.api.modelLabel(id)
+
+	protected setPrompt(id: unknown) {
+		void this.changeAgent({ promptVersionId: Number(id) })
+	}
+	protected setModel(id: unknown) {
+		void this.changeAgent({ model: String(id) })
 	}
 
 	protected async changeAgent(patch: {
