@@ -1,11 +1,14 @@
 import type { Routes } from '@angular/router'
+import { firstChatGuard } from './first-chat.guard'
 
 export const routes: Routes = [
 	{ path: '', pathMatch: 'full', redirectTo: 'chat' },
+	// zawsze przekierowuje (patrz guard), więc nie ma tu komponentu
 	{
 		path: 'chat',
-		loadComponent: () =>
-			import('./pages/chat/chat.page').then((m) => m.ChatPage),
+		pathMatch: 'full',
+		canActivate: [firstChatGuard],
+		children: [],
 	},
 	{
 		path: 'chat/:id',

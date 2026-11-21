@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common'
-import { httpResource } from '@angular/common/http'
+import { HttpErrorResponse, httpResource } from '@angular/common/http'
 import {
 	ChangeDetectionStrategy,
 	Component,
@@ -273,15 +273,8 @@ import { selectableItem } from '../../selectable-item'
 							</p>
 						</div>
 					</div>
-				} @else if (chatId() && chat.isLoading()) {
+				} @else if (chat.isLoading()) {
 					<p class="p-6 text-sm text-muted-foreground">Loading…</p>
-				} @else {
-					<div class="grid flex-1 place-items-center px-6 text-center">
-						<div>
-							<p class="font-medium">No chat open</p>
-							<p class="mt-1 text-sm text-muted-foreground">Pick a chat from the list or start a new one.</p>
-						</div>
-					</div>
 				}
 			</section>
 		</div>
@@ -365,6 +358,16 @@ export class ChatPage {
 			this.sending.set(false)
 			this.error.set(null)
 			this.liveChat.set(null)
+		})
+
+		// czat, którego nie ma (np. usunięty albo stary adres) - wracamy do /chat, który wybierze pierwszy czat
+		effect(() => {
+			const error = this.chat.error()
+			if (
+				error instanceof HttpErrorResponse &&
+				(error.status === 400 || error.status === 404)
+			)
+				void this.router.navigate(['/chat'], { replaceUrl: true })
 		})
 
 		// po odświeżeniu strony agent może jeszcze pracować - podpinamy się pod jego odpowiedź

@@ -25,6 +25,11 @@ export class ApiService {
 		return this.info.value()?.models.find((m) => m.id === id)?.label ?? id
 	}
 
+	/** Czaty od najnowszego. */
+	listChats(): Promise<ChatSummary[]> {
+		return firstValueFrom(this.http.get<ChatSummary[]>('/api/chats'))
+	}
+
 	createChat(): Promise<ChatSummary> {
 		return firstValueFrom(this.http.post<ChatSummary>('/api/chats', {}))
 	}
